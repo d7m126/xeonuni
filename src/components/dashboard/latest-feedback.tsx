@@ -18,7 +18,16 @@ function Quote({ text, name }: { text: string; name: string }) {
 }
 
 /** The latest feedback and, below it, the hint on the current step when it has one. */
-export function LatestFeedback({ feedback, hint }: { feedback?: Feedback; hint?: PathStep["hint"] }) {
+export function LatestFeedback({
+  feedback,
+  hint,
+  stepTitle,
+}: {
+  feedback?: Feedback;
+  hint?: PathStep["hint"];
+  /** The step the hint is about: the feedback above may be about another one. */
+  stepTitle?: string;
+}) {
   const t = useTranslations("feedback");
 
   return (
@@ -32,6 +41,11 @@ export function LatestFeedback({ feedback, hint }: { feedback?: Feedback; hint?:
       </Section>
       {hint && (
         <Section title={t("hintTitle")}>
+          {stepTitle && (
+            <p className="mt-2 font-semibold">
+              <bdi>{stepTitle}</bdi>
+            </p>
+          )}
           <Quote text={hint.text} name={hint.authorName} />
         </Section>
       )}

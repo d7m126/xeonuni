@@ -5,8 +5,7 @@ import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
-import { linePages, open, trackPages } from "./helpers/pages";
-import { oneStepLine } from "./helpers/render-line";
+import { find, linePages, open, pageName, stepPages } from "./helpers/pages";
 
 const languages = [
   { locale: "en", dir: "ltr", text: en, other: { locale: "ar", dir: "rtl", name: "العربية", text: ar } },
@@ -34,8 +33,13 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-/** The page's one path: the company's on the dashboard, a track's on its own page. */
+// The company's "Build web pages": three steps, the current one in the middle, one returned.
+const main = { big: "web-pages", steps: 3 };
+const openMain = (page: Page, locale: string) => open(page, locale, undefined, main.big);
+
+/** The page's one line: of big steps on a path's page, of steps on a big step's page. */
 const pathBlocks = (page: Page) => page.locator("main :is(section, article)[aria-labelledby]");
+const items = (page: Page) => page.locator("main ol > li > :is(a, button)");
 const stepButtons = (page: Page) => pathBlocks(page).locator("ol > li > button");
 const panel = (page: Page) => pathBlocks(page).locator('[role="region"]');
 const panels = (page: Page) => page.locator('main [role="region"][id$="-panel"]');
@@ -71,7 +75,7 @@ function lineState(page: Page, index: number, buttons = stepButtons(page)) {
     });
 }
 
-for (const { locale, dir, text, other } of languages) {
+for (const { locale, dir, text } of languages) {
   test.describe(`learning path ${locale}`, () => {
     const load = () => getTraineeDashboard(locale);
     const words = text.learningPath;
@@ -92,7 +96,7 @@ for (const { locale, dir, text, other } of languages) {
       const main = page.getByRole("main");
       await expect(main.getByText(text.pathBlock.kind.company, { exact: true })).toBeVisible();
       await expect(main.getByText(t("progress", { done: "2", count: 8, number: "8" }), { exact: true })).toBeVisible();
-      await expect(main.getByText(locale === "en" ? /12 weeks/ : /12 أسبوع/)).toHaveCount(0);
+      await expect(main.getByText(`${locale === "en" ? "Goal:" : "الهدف:"} ${path.goal}`, { exact: true })).toBeVisible();
       if (locale === "en") await expect(main.getByText("2 of 8 steps done")).toBeVisible();
 
       // No untranslated key names on screen.
@@ -116,62 +120,72 @@ for (const { locale, dir, text, other } of languages) {
       expect(errors).toEqual([]);
     });
 
-    test("shows 8 steps in order: title and marks on screen, status, date and current step for screen readers", async ({ page }) => {
-      const { steps } = (await load()).path;
-      await open(page, locale);
-      const buttons = stepButtons(page);
-      await expect(buttons).toHaveCount(8);
+    test("every big step page shows its steps: title and marks on screen, the rest for screen readers", async ({ page }) => {
+      const data = await load();
+      let overdue = 0;
+      let returned = 0;
+      for (const target of stepPages) {
+        const { path, bigStep } = find(data, target);
+        const response = await open(page, locale, target.id, target.big);
+        expect(response?.status(), pageName(target)).toBe(200);
+        const buttons = stepButtons(page);
+        await expect(buttons).toHaveCount(target.steps);
 
-      for (const [index, step] of steps.entries()) {
-        const button = buttons.nth(index);
-        const status = words.status[step.status];
-        const date = `${words.due} ${written(step.dueDate!, locale)}`;
-        const marks = [step.isOverdue && words.overdue, !!step.returned && words.returned].filter(Boolean) as string[];
-        // Screen readers hear everything.
-        for (const said of [step.title, status, date, ...marks]) {
-          await expect(button).toHaveAccessibleName(new RegExp(said));
-        }
-        // On screen: what is not tucked away for screen readers only.
-        const seen = await button.evaluate((element) => {
-          const texts: string[] = [];
-          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {
-            const parent = walker.currentNode.parentElement!;
-            const hidden = parent.closest(".sr-only");
-            if (hidden) {
-              const box = hidden.getBoundingClientRect();
-              if (box.width > 1 || box.height > 1) texts.push("an sr-only element that shows");
-            } else texts.push(walker.currentNode.textContent!);
+        for (const [index, step] of bigStep.steps.entries()) {
+          const button = buttons.nth(index);
+          const status = words.status[step.status];
+          const dueWord = path.state === "official" ? words.due : words.target;
+          const date = step.dueDate ? [`${dueWord} ${written(step.dueDate, locale)}`] : [];
+          const marks = [step.isOverdue && words.overdue, !!step.returned && words.returned].filter(Boolean) as string[];
+          overdue += Number(step.isOverdue);
+          returned += Number(!!step.returned);
+          // Screen readers hear everything.
+          for (const said of [step.title, status, ...date, ...marks]) {
+            await expect(button).toHaveAccessibleName(new RegExp(said));
           }
-          return texts;
-        });
-        expect(seen).toEqual([step.title, ...marks]);
-        await expect(button.locator("svg").first()).toBeVisible();
-        if (step.isCurrent) await expect(button).toHaveAttribute("aria-current", "step");
-        else await expect(button).not.toHaveAttribute("aria-current");
+          // On screen: what is not tucked away for screen readers only.
+          const seen = await button.evaluate((element) => {
+            const texts: string[] = [];
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              const parent = walker.currentNode.parentElement!;
+              const hidden = parent.closest(".sr-only");
+              if (hidden) {
+                const box = hidden.getBoundingClientRect();
+                if (box.width > 1 || box.height > 1) texts.push("an sr-only element that shows");
+              } else texts.push(walker.currentNode.textContent!);
+            }
+            return texts;
+          });
+          expect(seen).toEqual([step.title, ...marks]);
+          await expect(button.locator("svg").first()).toBeVisible();
+          if (step.isCurrent) await expect(button).toHaveAttribute("aria-current", "step");
+          else await expect(button).not.toHaveAttribute("aria-current");
+        }
       }
-      expect(steps.filter((step) => step.isOverdue)).toHaveLength(1);
-      expect(steps.filter((step) => step.returned)).toHaveLength(1);
+      expect([overdue, returned]).toEqual([1, 1]);
 
+      await openMain(page, locale);
+      const buttons = stepButtons(page);
       // The first step is at the reading start: right in Arabic, left in English.
       const xs = await buttons.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().x));
       expect(xs).toEqual([...xs].sort((a, b) => (dir === "rtl" ? b - a : a - b)));
-      expect(new Set(xs).size).toBe(8);
+      expect(new Set(xs).size).toBe(3);
     });
 
     test("no step is open first; click, Enter and Space open and change the details", async ({ page }) => {
       const errors = watchErrors(page);
-      const { steps } = (await load()).path;
+      const { steps } = find(await load(), main).bigStep;
       const current = steps.findIndex((step) => step.isCurrent);
       const returned = steps.findIndex((step) => step.returned);
-      await open(page, locale);
+      await openMain(page, locale);
       const buttons = stepButtons(page);
 
       async function expectSelected(index: number) {
         const step = steps[index];
         const region = panel(page);
         await expect(region).toHaveAccessibleName(step.title);
-        await expect(region.getByRole("heading", { level: 3 })).toHaveText(step.title);
+        await expect(region.getByRole("heading", { level: 2 })).toHaveText(step.title);
         await expect(region.getByText(step.description!, { exact: true })).toBeVisible();
         await expect(region.getByText(words.status[step.status], { exact: true })).toBeVisible();
         await expect(region.getByText(written(step.dueDate!, locale), { exact: true })).toBeVisible();
@@ -249,14 +263,17 @@ for (const { locale, dir, text, other } of languages) {
 
         test("dates are Gregorian with the digits 0-9, and match the server", async ({ page }) => {
           const errors = watchErrors(page);
-          const { steps } = (await load()).path;
-          await open(page, locale);
-          const buttons = stepButtons(page);
-          for (const [index, step] of steps.entries()) {
-            await expect(buttons.nth(index)).toContainText(written(step.dueDate!, locale));
-            await buttons.nth(index).click();
-            await expect(panel(page)).toContainText(written(step.dueDate!, locale));
-            expect(await page.locator("body").innerText()).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+          const data = await load();
+          for (const target of stepPages.filter((p) => !p.id)) {
+            const { steps } = find(data, target).bigStep;
+            await open(page, locale, undefined, target.big);
+            const buttons = stepButtons(page);
+            for (const [index, step] of steps.entries()) {
+              await expect(buttons.nth(index)).toContainText(written(step.dueDate!, locale));
+              await buttons.nth(index).click();
+              await expect(panel(page)).toContainText(written(step.dueDate!, locale));
+              expect(await page.locator("body").innerText()).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+            }
           }
           expect(errors).toEqual([]);
         });
@@ -265,72 +282,39 @@ for (const { locale, dir, text, other } of languages) {
 
     for (const width of [320, undefined]) {
       test.describe(width ? `${width}px wide` : "project screen size", () => {
-        test("page never scrolls sideways; the line scrolls itself and shows the current step", async ({ page, isMobile }) => {
+        test("no page scrolls sideways or down on its own, also with each step open", async ({ page }) => {
           const errors = watchErrors(page);
           if (width) await page.setViewportSize({ width, height: 700 });
-          const { steps } = (await load()).path;
-          const current = steps.findIndex((step) => step.isCurrent);
-          await open(page, locale);
-
-          await expect.poll(async () => (await lineState(page, current)).inside).toBe(true);
-          const state = await lineState(page, current);
-          if (width || isMobile) expect(state.scrolls).toBe(true);
-          expect(state.verticalOverflow).toBeLessThanOrEqual(0);
-          expect(state.scrollY).toBe(0);
-          expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-
-          // Every step's details fit too.
-          for (let index = 0; index < steps.length; index++) {
-            await stepButtons(page).nth(index).click();
-            expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+          for (const target of linePages) {
+            await open(page, locale, target.id, target.big);
+            expect((await lineState(page, 0, items(page))).verticalOverflow).toBeLessThanOrEqual(0);
+            expect(await page.evaluate(() => window.scrollY)).toBe(0);
+            expect(await pageOverflow(page), pageName(target)).toBeLessThanOrEqual(0);
+            for (const button of await stepButtons(page).all()) {
+              await button.click();
+              expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+            }
           }
           expect(errors).toEqual([]);
         });
 
-        test("tabbing through the steps brings each one into view", async ({ page }) => {
+        test("every item on every line is at least 44px in both directions", async ({ page }) => {
           if (width) await page.setViewportSize({ width, height: 700 });
-          await open(page, locale);
-          const buttons = stepButtons(page);
-          // Skip link, home link, language switch, then the steps.
-          for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
-          for (let index = 0; index < 8; index++) {
-            await page.keyboard.press("Tab");
-            await expect(buttons.nth(index)).toBeFocused();
-            await expect.poll(async () => (await lineState(page, index)).inside).toBe(true);
-            expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-          }
-          await expect(buttons.last()).toBeInViewport();
-        });
-
-        test("tabbing to the last step brings it into view", async ({ page }) => {
-          if (width) await page.setViewportSize({ width, height: 700 });
-          await open(page, locale);
-          const last = stepButtons(page).last();
-          // Skip link, home link, language switch, then the 8 steps.
-          for (let i = 0; i < 11; i++) await page.keyboard.press("Tab");
-          await expect(last).toBeFocused();
-          await expect.poll(async () => (await lineState(page, 7)).inside).toBe(true);
-          await expect(last).toBeInViewport();
-          expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        });
-
-        test("each step is at least 44px in both directions", async ({ page }) => {
-          if (width) await page.setViewportSize({ width, height: 700 });
-          for (const { id, steps } of linePages) {
-            await open(page, locale, id);
-            await expect(stepButtons(page)).toHaveCount(steps);
-            for (const button of await stepButtons(page).all()) {
-              const box = (await button.boundingBox())!;
-              expect(box.width).toBeGreaterThanOrEqual(44);
-              expect(box.height).toBeGreaterThanOrEqual(44);
+          for (const target of linePages) {
+            await open(page, locale, target.id, target.big);
+            expect(await items(page).count()).toBeGreaterThan(0);
+            for (const item of await items(page).all()) {
+              const box = (await item.boundingBox())!;
+              expect(box.width, pageName(target)).toBeGreaterThanOrEqual(44);
+              expect(box.height, pageName(target)).toBeGreaterThanOrEqual(44);
             }
           }
         });
 
         test("has no accessibility violations, also with the returned step selected", async ({ page }) => {
           if (width) await page.setViewportSize({ width, height: 700 });
-          const { steps } = (await load()).path;
-          await open(page, locale);
+          const { steps } = find(await load(), main).bigStep;
+          await openMain(page, locale);
           expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
           await stepButtons(page).nth(steps.findIndex((step) => step.returned)).click();
           await expect(panel(page).getByText(words.mentorComment, { exact: true })).toBeVisible();
@@ -341,31 +325,6 @@ for (const { locale, dir, text, other } of languages) {
         });
       });
     }
-
-    test("switching language keeps the dashboard and scrolls to the current step", async ({ page }) => {
-      const errors = watchErrors(page);
-      const next = await getTraineeDashboard(other.locale);
-      const current = next.path.steps.findIndex((step) => step.isCurrent);
-      await open(page, locale);
-      await stepButtons(page).last().click();
-      await page.getByRole("link", { name: other.name }).click();
-
-      await expect(page).toHaveURL(`/${other.locale}/dashboard`);
-      await expect(page.locator("html")).toHaveAttribute("lang", other.locale);
-      await expect(page.locator("html")).toHaveAttribute("dir", other.dir);
-      await expect(page).toHaveTitle(`${other.text.dashboard.title} | ${other.text.app.name}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(next.traineeName);
-      await expect(stepButtons(page).nth(current)).toHaveAttribute("aria-current", "step");
-      // If a step stays open, the line and the details must agree.
-      const pressed = pathBlocks(page).locator('button[aria-expanded="true"]');
-      await expect(panel(page)).toHaveCount(await pressed.count());
-      if (await pressed.count()) {
-        await expect(pressed).toContainText(await panel(page).getByRole("heading", { level: 3 }).innerText());
-      }
-      await expect.poll(async () => (await lineState(page, current)).inside).toBe(true);
-      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-      expect(errors).toEqual([]);
-    });
 
     test("is rendered for each request, not at build time", async ({ request }, testInfo) => {
       test.skip(testInfo.project.name !== "computer", "does not depend on the screen size");
@@ -383,69 +342,68 @@ for (const { locale, dir, text, other } of languages) {
       }
     });
 
-    test("all five lines have the same structure", async ({ page }) => {
+    test("lines of big steps and lines of steps have the same structure", async ({ page }) => {
       const shapes = [];
-      for (const { id } of linePages) {
-        await open(page, locale, id);
+      for (const { id, big } of linePages) {
+        await open(page, locale, id, big);
         await expect(pathBlocks(page)).toHaveCount(1);
         shapes.push(
           await pathBlocks(page).evaluate((block) => {
             const list = block.querySelector("ol")!;
+            const all = [...list.querySelectorAll("li > a, li > button")];
             return {
               lists: block.querySelectorAll("ol").length,
               labelled: list.getAttribute("aria-labelledby") === block.getAttribute("aria-labelledby"),
               list: list.className,
               items: [...new Set([...list.children].map((li) => `${li.tagName} ${li.className}`))],
-              // Marker, title and status come first on every step.
-              steps: [...new Set([...list.querySelectorAll("button")].map((button) => {
-                const [marker, title, status] = [...button.children];
+              // Marker, title and status come first on every item.
+              parts: [...new Set(all.map((item) => {
+                const [marker, title, status] = [...item.children];
                 return [marker.className, title.firstElementChild?.tagName, status.className].join("|");
               }))],
-              // Where the marker sits inside its step.
-              markers: [...new Set([...list.querySelectorAll("button")].map((button) => {
-                const circle = button.firstElementChild!.getBoundingClientRect();
-                return Math.round(circle.top + circle.height / 2 - button.getBoundingClientRect().top);
+              // Where the marker sits inside its item.
+              markers: [...new Set(all.map((item) => {
+                const circle = item.firstElementChild!.getBoundingClientRect();
+                return Math.round(circle.top + circle.height / 2 - item.getBoundingClientRect().top);
               }))],
             };
           }),
         );
       }
-      expect(shapes).toHaveLength(5);
+      expect(shapes).toHaveLength(17);
       expect(shapes[0]).toMatchObject({ lists: 1, labelled: true });
       for (const shape of shapes.slice(1)) expect(shape).toEqual(shapes[0]);
     });
 
-    for (const { id } of trackPages) {
-      test(`the ${id} page starts with no step open, and steps open and close`, async ({ page }) => {
+    for (const target of stepPages) {
+      test(`${pageName(target)} starts with no step open, and every step opens and closes`, async ({ page }) => {
         const errors = watchErrors(page);
-        const track = (await load()).tracks.find((t) => t.id === id)!;
-        const current = track.steps.findIndex((s) => s.isCurrent);
-        // Only the finished track has no current step.
-        expect(current < 0).toBe(track.progress.done === track.progress.total);
-        await open(page, locale, id);
+        const { bigStep } = find(await load(), target);
+        const { steps } = bigStep;
+        await open(page, locale, target.id, target.big);
         const buttons = stepButtons(page);
 
         async function expectOpen(chosen: number) {
-          await expect(buttons).toHaveCount(track.steps.length);
+          await expect(buttons).toHaveCount(steps.length);
           await expect(panels(page)).toHaveCount(chosen < 0 ? 0 : 1);
           const panelId = chosen < 0 ? null : await panel(page).getAttribute("id");
           const got = await buttons.evaluateAll((els) =>
             els.map((b) => [b.getAttribute("aria-expanded"), b.getAttribute("aria-controls")]),
           );
-          expect(got).toEqual(track.steps.map((_, i) => [String(i === chosen), i === chosen ? panelId : null]));
-          if (chosen >= 0) await expect(panel(page)).toHaveAccessibleName(track.steps[chosen].title);
+          expect(got).toEqual(steps.map((_, i) => [String(i === chosen), i === chosen ? panelId : null]));
+          if (chosen >= 0) await expect(panel(page)).toHaveAccessibleName(steps[chosen].title);
           expect(await idProblems(page)).toEqual({ repeated: [], missing: [] });
         }
 
         await expectOpen(-1);
-        if (current >= 0) await expect(buttons.nth(current)).toHaveAttribute("aria-current", "step");
-        const other = current === 1 ? 0 : 1;
-        for (const use of ["click", "Enter", "Space"]) {
-          const press = () => (use === "click" ? buttons.nth(other).click() : buttons.nth(other).press(use));
-          await press();
-          await expectOpen(other);
-          await press();
-          await expectOpen(-1);
+        for (const index of steps.keys()) {
+          for (const use of ["click", "Enter", "Space"]) {
+            const press = () => (use === "click" ? buttons.nth(index).click() : buttons.nth(index).press(use));
+            await press();
+            await expectOpen(index);
+            await press();
+            await expectOpen(-1);
+          }
         }
         expect(errors).toEqual([]);
       });
@@ -453,21 +411,21 @@ for (const { locale, dir, text, other } of languages) {
 
     test("every step's details show its own status, date, notes and link", async ({ page }) => {
       const errors = watchErrors(page);
-      const { path, tracks } = await load();
+      const data = await load();
       let notes = 0;
       let links = 0;
-      for (const { id } of linePages) {
-        const p = id ? tracks.find((t) => t.id === id)! : path;
-        await open(page, locale, id);
+      for (const target of stepPages) {
+        const { path: p, bigStep } = find(data, target);
+        await open(page, locale, target.id, target.big);
         const official = p.state === "official";
         const word = official ? words.due : words.target;
         const wrong = official ? words.target : words.due;
-        for (const [index, step] of p.steps.entries()) {
+        for (const [index, step] of bigStep.steps.entries()) {
           const button = stepButtons(page).nth(index);
           if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
           const region = panel(page);
           await expect(region).toHaveAccessibleName(step.title);
-          await expect(region.getByRole("heading", { level: id ? 2 : 3 })).toHaveText(step.title);
+          await expect(region.getByRole("heading", { level: 2 })).toHaveText(step.title);
           await expect(region.getByText(words.status[step.status], { exact: true })).toBeVisible();
           await expect(region.getByText(wrong, { exact: true })).toHaveCount(0);
           await expect(button).not.toContainText(wrong);
@@ -508,41 +466,27 @@ for (const { locale, dir, text, other } of languages) {
     });
 
     for (const width of [320, undefined]) {
-      for (const { id, steps } of linePages) {
-        const name = id ?? "dashboard";
-        test(`${name}: the line shows its current step and works with the keyboard, at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
+      for (const target of linePages) {
+        test(`${pageName(target)}: the line works with the keyboard, at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
           const errors = watchErrors(page);
           if (width) await page.setViewportSize({ width, height: 700 });
-          const { path, tracks } = await load();
-          const p = id ? tracks.find((t) => t.id === id)! : path;
-          const current = p.steps.findIndex((s) => s.isCurrent);
-          await open(page, locale, id);
-          await expect(stepButtons(page)).toHaveCount(steps);
-          await expect
-            .poll(async () => (await lineState(page, current < 0 ? steps - 1 : current)).inside)
-            .toBe(true);
-          expect((await lineState(page, 0)).scrollY).toBe(0);
-          expect((await lineState(page, 0)).verticalOverflow).toBeLessThanOrEqual(0);
-          // Skip link, home link, language switch and, on a track page, the link back.
-          for (let i = 0; i < (id ? 4 : 3); i++) await page.keyboard.press("Tab");
-          for (let index = 0; index < steps; index++) {
+          await open(page, locale, target.id, target.big);
+          const count = await items(page).count();
+          // Skip link, home link, language switch and, except on the dashboard, the link back.
+          for (let i = 0; i < (target.id || target.big ? 4 : 3); i++) await page.keyboard.press("Tab");
+          for (let index = 0; index < count; index++) {
             await page.keyboard.press("Tab");
-            await expect(stepButtons(page).nth(index)).toBeFocused();
-            await expect(stepButtons(page).nth(index)).toBeInViewport();
-            await expect.poll(async () => (await lineState(page, index)).inside).toBe(true);
+            await expect(items(page).nth(index)).toBeFocused();
+            await expect(items(page).nth(index)).toBeInViewport();
+            await expect.poll(async () => (await lineState(page, index, items(page))).inside).toBe(true);
             expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
           }
-          // Shift+Tab goes back, and a step can be opened and closed where focus is.
-          await page.keyboard.press("Shift+Tab");
-          const button = stepButtons(page).nth(steps - 2);
-          await expect(button).toBeFocused();
-          const wasOpen = (await button.getAttribute("aria-expanded")) === "true";
-          await page.keyboard.press("Enter");
-          await expect(button).toHaveAttribute("aria-expanded", String(!wasOpen));
-          expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-          await page.keyboard.press("Space");
-          await expect(button).toHaveAttribute("aria-expanded", String(wasOpen));
-          await expect(button).toBeFocused();
+          // Shift+Tab goes back.
+          if (count > 1) {
+            await page.keyboard.press("Shift+Tab");
+            await expect(items(page).nth(count - 2)).toBeFocused();
+            await expect.poll(async () => (await lineState(page, count - 2, items(page))).inside).toBe(true);
+          }
           expect(errors).toEqual([]);
         });
       }
@@ -552,7 +496,7 @@ for (const { locale, dir, text, other } of languages) {
     const dateLayout = (page: Page) =>
       pathBlocks(page).locator("ol").evaluate((list) =>
         [...list.querySelectorAll(":scope > li")].flatMap((li, index) => {
-          const button = li.querySelector("button")!.getBoundingClientRect();
+          const button = li.querySelector(":scope > :is(a, button)")!.getBoundingClientRect();
           return [...li.querySelectorAll(":scope > p > span")].map((item) => {
             const box = item.getBoundingClientRect();
             const group = item.parentElement!;
@@ -572,26 +516,31 @@ for (const { locale, dir, text, other } of languages) {
         }),
       );
 
-    test("start and end dates are centered above the first and last step at 1280px", async ({ page }) => {
+    test("start and end dates are centered above the first and last item of every line at 1280px", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      const { path, tracks } = await load();
-      for (const { id, steps } of linePages) {
-        const p = id ? tracks.find((t) => t.id === id)! : path;
-        await open(page, locale, id);
-        const last = p.steps.at(-1)!.dueDate;
+      const data = await load();
+      for (const target of linePages) {
+        const { id, big } = target;
+        const path = id ? data.tracks.find((t) => t.id === id)! : data.path;
+        const bigStep = path.bigSteps.find((b) => b.id === big);
+        const count = bigStep ? bigStep.steps.length : path.bigSteps.length;
+        const start = bigStep ? bigStep.startDate : path.startDate;
+        const end = bigStep ? bigStep.endDate : path.bigSteps.at(-1)!.endDate;
+        await open(page, locale, id, big);
         const expected = [
-          ...(p.startDate ? [[0, `${words.start}|${written(p.startDate, locale)}`]] : []),
-          ...(last ? [[steps - 1, `${words.end}|${written(last, locale)}`]] : []),
+          ...(start ? [[0, `${words.start}|${written(start, locale)}`]] : []),
+          ...(end ? [[count - 1, `${words.end}|${written(end, locale)}`]] : []),
         ];
         const found = await dateLayout(page);
-        expect(found.map((d) => [d.index, d.text]), p.title).toEqual(expected);
+        expect(found.map((d) => [d.index, d.text]), pageName(target)).toEqual(expected);
         for (const date of found) {
-          expect(date.offCenter, p.title).toBeLessThanOrEqual(1);
-          expect(date.above && date.inside && date.width > 1, p.title).toBe(true);
+          // A lone item carries both dates side by side, centered as a pair.
+          expect(date.offCenter, pageName(target)).toBeLessThanOrEqual(1);
+          expect(date.above && date.inside && date.width > 1, pageName(target)).toBe(true);
         }
         if (found.length === 2) expect(found[0].x < found[1].x).toBe(dir === "ltr");
-        // All steps still start at the same height.
-        const tops = await stepButtons(page).evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+        // All items still start at the same height.
+        const tops = await items(page).evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
         expect(new Set(tops).size).toBe(1);
       }
     });
@@ -607,8 +556,8 @@ for (const { locale, dir, text, other } of languages) {
       const before = await at();
       expect(before.dates).toHaveLength(2);
       for (const end of [0, -1]) {
-        await stepButtons(page).nth(end).focus();
-        await stepButtons(page).nth(end).evaluate((b) => b.scrollIntoView({ inline: "center", block: "nearest" }));
+        await items(page).nth(end).focus();
+        await items(page).nth(end).evaluate((b) => b.scrollIntoView({ inline: "center", block: "nearest" }));
         const after = await at();
         for (const date of after.dates) {
           expect(date.offCenter).toBeLessThanOrEqual(1);
@@ -621,37 +570,48 @@ for (const { locale, dir, text, other } of languages) {
     });
 
     for (const width of [1280, 375, 320]) {
-      test(`a path with one step shows both dates without overlap at ${width}px`, async ({ page }) => {
+      test(`a line with one step shows both dates without overlap at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 700 });
-        await open(page, locale, "speaking");
-        // The sample data has no such path, so the server's markup for one takes the line's place.
-        // It uses the page's own styles, since it is the same component.
-        const markup = oneStepLine(locale, written("2027-01-18", locale), written("2027-03-30", locale));
-        await pathBlocks(page).locator("ol").evaluate((list, html) => {
-          // The new list is named by the page's own title.
-          const title = list.getAttribute("aria-labelledby")!;
-          list.closest("div.mt-6")!.outerHTML = html.replace('aria-labelledby="invented"', `aria-labelledby="${title}"`);
-        }, markup);
-        const dates = await dateLayout(page);
-        expect(dates.map((d) => d.text)).toEqual([
-          `${words.start}|${written("2027-01-18", locale)}`,
-          `${words.end}|${written("2027-03-30", locale)}`,
-        ]);
-        const [start, end] = dates;
-        expect(Math.abs(start.x - end.x)).toBeGreaterThanOrEqual((start.width + end.width) / 2);
-        expect(start.x < end.x).toBe(dir === "ltr");
-        for (const date of dates) expect(date.above && date.inside).toBe(true);
-        expect(start.offCenter).toBeLessThanOrEqual(1);
-        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        const data = await load();
+        for (const target of [{ big: "final-project" }, { id: "speaking", big: "present-talk" }]) {
+          const { bigStep } = find(data, target);
+          await open(page, locale, target.id, target.big);
+          await expect(stepButtons(page)).toHaveCount(1);
+          const dates = await dateLayout(page);
+          expect(dates.map((d) => d.text)).toEqual([
+            `${words.start}|${written(bigStep.startDate!, locale)}`,
+            `${words.end}|${written(bigStep.endDate!, locale)}`,
+          ]);
+          const [start, end] = dates;
+          expect(Math.abs(start.x - end.x)).toBeGreaterThanOrEqual((start.width + end.width) / 2);
+          expect(start.x < end.x).toBe(dir === "ltr");
+          for (const date of dates) expect(date.above && date.inside).toBe(true);
+          expect(start.offCenter).toBeLessThanOrEqual(1);
+          expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        }
       });
     }
 
+    test("in forced colors the big step's marks and focus can still be seen", async ({ page }) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await open(page, locale);
+      const link = items(page).nth(1);
+      for (const word of [words.overdueStep, words.returnedStep]) {
+        await expect(link.getByText(word, { exact: true })).toBeVisible();
+      }
+      await expect(link.locator("svg").last()).toBeVisible();
+      await items(page).first().focus();
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+      await expect(link).not.toHaveCSS("outline-style", "none");
+    });
+
     test("the open panel joins its step when the line does not scroll", async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      for (const { id, steps } of linePages) {
-        await open(page, locale, id);
-        for (const index of [0, steps - 1]) {
+      for (const { id, big, steps } of stepPages) {
+        await open(page, locale, id, big);
+        for (const index of new Set([0, steps - 1])) {
           await stepButtons(page).nth(index).click();
           expect((await lineState(page, index)).scrolls).toBe(false);
           await expect
@@ -667,9 +627,9 @@ for (const { locale, dir, text, other } of languages) {
 
     test("in forced colors the open step, the panel and the overdue mark can still be seen", async ({ page }) => {
       await page.emulateMedia({ forcedColors: "active" });
-      const { steps } = (await load()).path;
+      const { steps } = find(await load(), main).bigStep;
       const late = steps.findIndex((step) => step.isOverdue);
-      await open(page, locale);
+      await openMain(page, locale);
       const borders = () =>
         stepButtons(page).evaluateAll((all) => all.map((b) => getComputedStyle(b).borderTopColor));
       const closed = await borders();

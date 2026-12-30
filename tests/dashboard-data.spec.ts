@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { getTraineeDashboard, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
+import { getBigStep, getTraineeDashboard, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
 import {
+  getBigStepDates,
+  getBigStepStatus,
   getCurrentStep,
   getProgress,
   getSkillGaps,
+  getStepToDo,
   isOverdue,
 } from "../src/lib/dashboard/progress";
 import { sampleData } from "../src/lib/dashboard/sample-data";
@@ -69,6 +72,66 @@ test("path progress and next step", () => {
   }
 });
 
+const list = (...all: StepStatus[]) => all.map((status) => ({ status }));
+
+for (const [name, steps, expected] of [
+  ["all done", list("done", "done"), "done"],
+  ["all to do", list("todo", "todo"), "todo"],
+  ["one waiting for review, the rest done", list("done", "waiting_review"), "waiting_review"],
+  ["all waiting for review", list("waiting_review"), "waiting_review"],
+  ["one in progress", list("in_progress"), "in_progress"],
+  ["done and to do", list("done", "todo"), "in_progress"],
+  ["waiting and to do", list("waiting_review", "todo"), "in_progress"],
+  ["waiting and in progress", list("waiting_review", "in_progress", "done"), "in_progress"],
+] as const) {
+  test(`a big step with ${name} is ${expected}`, () => {
+    expect(getBigStepStatus(steps)).toBe(expected);
+  });
+}
+
+test("an empty big step is to do, not done", () => {
+  expect(getBigStepStatus([])).toBe("todo");
+});
+
+const item = (status: StepStatus, extra: { isCurrent?: boolean; isOverdue?: boolean; returned?: object } = {}) => ({
+  status,
+  isCurrent: false,
+  isOverdue: false,
+  ...extra,
+});
+
+// [name, a big step's steps, the index of the one to do, or none]
+for (const [name, steps, expected] of [
+  ["holds the path's current step", [item("in_progress"), item("todo", { isCurrent: true })], 1],
+  ["has a step in progress", [item("done"), item("in_progress")], 1],
+  ["has a to-do step before the one in progress", [item("todo"), item("in_progress")], 0],
+  ["has a returned step", [item("done"), item("todo", { returned: {} })], 1],
+  ["has an overdue step", [item("done"), item("todo", { isOverdue: true })], 1],
+  ["has one step done and the rest to do", [item("done"), item("todo"), item("todo")], 1],
+  ["has one step waiting for review and the rest to do", [item("waiting_review"), item("todo")], 1],
+  ["is an untouched future one", [item("todo"), item("todo")], undefined],
+  ["is finished", [item("done"), item("done")], undefined],
+  ["only waits for review", [item("done"), item("waiting_review", { returned: {} })], undefined],
+  ["is empty", [], undefined],
+] as const) {
+  test(`the step to do when a big step ${name}`, () => {
+    expect(getStepToDo(steps)).toBe(expected === undefined ? undefined : steps[expected]);
+  });
+}
+
+test("big steps start where the one before ends; a missing date stays missing", () => {
+  const big = (...dates: (string | undefined)[]) => ({ steps: dates.map((dueDate) => ({ dueDate })) });
+  const bigSteps = [big("2027-01-02", "2027-01-05"), big("2027-01-09", undefined), big("2027-01-20"), big()];
+  expect(getBigStepDates(bigSteps, "2027-01-01")).toEqual([
+    { startDate: "2027-01-01", endDate: "2027-01-05" },
+    { startDate: "2027-01-05", endDate: undefined },
+    { startDate: undefined, endDate: "2027-01-20" },
+    { startDate: "2027-01-20", endDate: undefined },
+  ]);
+  expect(getBigStepDates(bigSteps)[0].startDate).toBeUndefined();
+  expect(getBigStepDates([], "2027-01-01")).toEqual([]);
+});
+
 /** Runs the callback while "now" is the given instant. */
 async function at<T>(instant: string, run: () => Promise<T>) {
   const RealDate = Date;
@@ -91,6 +154,7 @@ function texts(data: TraineeDashboard) {
     ...[data.path, ...data.tracks].flatMap((p) => [
       p.title,
       p.goal,
+      ...p.bigSteps.map((b) => b.title),
       ...p.steps.flatMap((s) => [s.title, s.description, s.notes, s.skill, s.returned?.comment, s.hint?.text, s.hint?.authorName]),
     ]),
     ...data.skillGaps.map((s) => s.name),
@@ -163,7 +227,7 @@ for (const locale of ["en", "ar"] as const) {
     });
 
     test("only an official path has overdue steps, even when every date is past", async () => {
-      const samples = sampleData.tracks.flatMap((t) => t.steps);
+      const samples = sampleData.tracks.flatMap((t) => t.bigSteps.flatMap((b) => b.steps));
       const before = samples.map((s) => s.dueInDays);
       samples.forEach((s) => (s.dueInDays = -5));
       try {
@@ -189,7 +253,7 @@ for (const locale of ["en", "ar"] as const) {
       const before = await load();
       const comment = { en: "Invented newer comment", ar: "تعليق أحدث مختلق" };
       for (const track of sampleData.tracks) {
-        const step = track.steps[0];
+        const step = track.bigSteps[0].steps[0];
         const original = step.returned;
         // Today, so newer than every other comment.
         step.returned = { comment, inDays: 0 };
@@ -248,6 +312,129 @@ for (const locale of ["en", "ar"] as const) {
     for (const id of ["", "nope", "company", "Design", "design ", "__proto__", "constructor", "toString"]) {
       test(`getTrack finds nothing for ${JSON.stringify(id)}`, async () => {
         expect(await getTrack(locale, id)).toBeUndefined();
+      });
+    }
+  });
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test.describe(`big steps ${locale}`, () => {
+    // Noon in Riyadh.
+    const load = () => at("2027-03-15T09:00:00Z", () => getTraineeDashboard(locale));
+    const big = (id: string, trackId?: string) => at("2027-03-15T09:00:00Z", () => getBigStep(locale, id, trackId));
+
+    test("every path has its big steps, dates and one current big step or none", async () => {
+      const { path, tracks } = await load();
+      const all = [path, ...tracks];
+      expect(
+        all.map((p) => [p.id, ...p.bigSteps.map((b) => [b.id, b.status, b.startDate, b.endDate, b.isCurrent])]),
+      ).toEqual([
+        [
+          "company",
+          ["get-ready", "done", "2027-01-18", "2027-02-15", false],
+          ["web-pages", "in_progress", "2027-02-15", "2027-03-19", true],
+          ["data-tests", "todo", "2027-03-19", "2027-04-08", false],
+          ["final-project", "todo", "2027-04-08", "2027-04-19", false],
+        ],
+        [
+          "design",
+          ["basics", "waiting_review", "2027-03-01", undefined, false],
+          ["practice-design", "todo", undefined, undefined, true],
+        ],
+        [
+          "speaking",
+          ["prepare", "in_progress", undefined, "2027-03-25", true],
+          ["present-talk", "todo", "2027-03-25", "2027-04-14", false],
+        ],
+        [
+          "terminal",
+          ["files-search", "done", undefined, undefined, false],
+          ["project-scripts", "done", undefined, undefined, false],
+        ],
+        [
+          "testing-habits",
+          ["plan", "todo", undefined, "2027-03-27", true],
+          ["use", "todo", "2027-03-27", "2027-04-04", false],
+        ],
+      ]);
+      for (const p of all) {
+        expect(p.steps).toEqual(p.bigSteps.flatMap((b) => b.steps));
+        for (const b of p.bigSteps) {
+          expect(b.progress).toEqual(getProgress(b.steps));
+          expect(b.isCurrent).toBe(b.steps.some((s) => s.isCurrent));
+        }
+      }
+      expect(path.bigSteps.map((b) => b.progress)).toEqual([
+        { done: 2, total: 2 },
+        { done: 0, total: 3 },
+        { done: 0, total: 2 },
+        { done: 0, total: 1 },
+      ]);
+      expect(path.goal?.trim()).toBeTruthy();
+    });
+
+    test("every big step opens with its own feedback and skills", async () => {
+      const { path, tracks, mentorName } = await load();
+      const found = [];
+      for (const [p, trackId] of [[path, undefined], ...tracks.map((t) => [t, t.id] as const)] as const) {
+        for (const bigStep of p.bigSteps) {
+          const data = (await big(bigStep.id, trackId))!;
+          expect(data.bigStep).toEqual(bigStep);
+          expect(data.path).toEqual(p);
+          found.push([bigStep.id, data.latestFeedback?.date, data.skillGaps.map((s) => s.id)]);
+          if (data.latestFeedback) expect(data.latestFeedback.mentorName).toBe(mentorName);
+        }
+      }
+      expect(found).toEqual([
+        // The written comment on the Git step; the general one belongs to no big step.
+        ["get-ready", "2027-02-16", []],
+        ["web-pages", "2027-03-14", ["accessibility", "css", "typescript"]],
+        ["data-tests", undefined, ["typescript"]],
+        ["final-project", undefined, []],
+        ["basics", undefined, ["accessibility"]],
+        ["practice-design", undefined, []],
+        ["prepare", undefined, []],
+        ["present-talk", undefined, []],
+        ["files-search", undefined, []],
+        ["project-scripts", undefined, []],
+        ["plan", undefined, []],
+        ["use", undefined, ["accessibility"]],
+      ]);
+    });
+
+    test("a returned step is feedback on an official path only", async () => {
+      const comment = { en: "Invented track comment", ar: "تعليق مسار مختلق" };
+      for (const track of sampleData.tracks) {
+        const step = track.bigSteps[0].steps[0];
+        const original = step.returned;
+        step.returned = { comment, inDays: 0 };
+        try {
+          const data = (await big(track.bigSteps[0].id, track.id))!;
+          expect(data.latestFeedback?.comment, track.state).toBe(
+            track.state === "official" ? comment[locale] : undefined,
+          );
+          // The step itself still carries the comment for its details panel.
+          expect(data.bigStep.steps[0].returned?.comment).toBe(comment[locale]);
+        } finally {
+          step.returned = original;
+        }
+      }
+    });
+
+    for (const [name, id, trackId] of [
+      ["an unknown big step", "nope", undefined],
+      ["an empty id", "", undefined],
+      ["__proto__", "__proto__", undefined],
+      ["a step's id", "form", undefined],
+      ["a track's big step on the main path", "basics", undefined],
+      ["the main path's big step on a track", "get-ready", "design"],
+      ["another track's big step", "prepare", "design"],
+      ["an unknown track", "basics", "nope"],
+      ["the main path as a track", "get-ready", "company"],
+      ["an empty track id", "basics", ""],
+    ] as const) {
+      test(`getBigStep finds nothing for ${name}`, async () => {
+        expect(await getBigStep(locale, id, trackId)).toBeUndefined();
       });
     }
   });

@@ -112,8 +112,8 @@ for (const { locale, dir, text, other } of languages) {
         for (const [index, track] of tracks.entries()) {
           await open(page, locale);
           const links = list(page).getByRole("link");
-          // Skip link, home link, language switch, the 8 company steps, then the tracks.
-          for (let i = 0; i < 11 + index + 1; i++) await page.keyboard.press("Tab");
+          // Skip link, home link, language switch, the 4 company big steps, then the tracks.
+          for (let i = 0; i < 7 + index + 1; i++) await page.keyboard.press("Tab");
           const link = links.nth(index);
           await expect(link).toBeFocused();
           await expect(link).toBeInViewport();
@@ -206,15 +206,10 @@ for (const { locale, dir, text, other } of languages) {
         await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(track.title);
 
-        const current = track.steps.find((step) => step.isCurrent);
-        const panel = page.locator('main [role="region"]');
-        await expect(panel).toHaveCount(0);
+        // The track's page has its big steps only: no step, button or panel.
+        await expect(page.locator("main ol > li > a")).toHaveCount(track.bigSteps.length);
+        await expect(page.locator('main button, main [role="region"]')).toHaveCount(0);
         expect(await headingLevels(page)).toEqual([1]);
-        if (current) {
-          await page.locator("main ol button[aria-current]").click();
-          await expect(panel).toHaveAccessibleName(current.title);
-          expect(await headingLevels(page)).toEqual([1, 2]);
-        }
 
         const state = text.pathBlock.state[track.state];
         const who = "who" in state ? state.who : text.pathBlock.approvedTrack;

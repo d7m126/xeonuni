@@ -1,0 +1,58 @@
+import { useId } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { BackLink } from "@/components/back-link";
+import { isolated } from "@/components/dashboard/isolated";
+import { StepSections } from "@/components/dashboard/step-sections";
+import { LearningPath } from "@/components/learning-path";
+import { useProgressText } from "@/components/path-block";
+import type { getBigStep } from "@/lib/dashboard/get-trainee-dashboard";
+import { formatDate } from "@/lib/format";
+
+type Props = NonNullable<Awaited<ReturnType<typeof getBigStep>>>;
+
+/** One big step's own page: its line of steps and the sections that belong to it. */
+export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }: Props) {
+  const t = useTranslations("pathBlock");
+  const progressText = useProgressText();
+  const locale = useLocale();
+  const titleId = useId();
+  const official = path.state === "official";
+  // Dates become text here, so the browser never formats them differently from the server.
+  const steps = bigStep.steps.map(({ dueDate, returned, ...step }) => ({
+    ...step,
+    due: dueDate && formatDate(dueDate, locale),
+    returned: returned && { ...returned, date: formatDate(returned.date, locale) },
+  }));
+
+  return (
+    <div className="wrap-anywhere">
+      <BackLink href={path.kind === "self_learning" ? `/dashboard/tracks/${path.id}` : "/dashboard"}>
+        {t.rich("backTo", { title: isolated(path.title) })}
+      </BackLink>
+      <section aria-labelledby={titleId}>
+        <p className="text-sm font-semibold text-primary">{t("bigStep")}</p>
+        <h1
+          id={titleId}
+          className="mt-1 text-3xl leading-tight font-bold sm:text-4xl sm:leading-tight"
+        >
+          <bdi>{bigStep.title}</bdi>
+        </h1>
+        <p className="mt-2 text-muted-foreground">{progressText(bigStep.progress)}</p>
+        <LearningPath
+          steps={steps}
+          labelledBy={titleId}
+          official={official}
+          start={bigStep.startDate && formatDate(bigStep.startDate, locale)}
+        />
+      </section>
+      <StepSections
+        steps={bigStep.steps}
+        today={today}
+        official={official}
+        feedback={latestFeedback}
+        skillGaps={skillGaps}
+        inBigStep
+      />
+    </div>
+  );
+}

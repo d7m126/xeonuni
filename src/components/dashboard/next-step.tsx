@@ -2,7 +2,7 @@ import { TriangleAlert, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
 import { Section } from "@/components/dashboard/section";
-import { daysBetween, isReturned } from "@/lib/dashboard/progress";
+import { daysBetween, getStepToDo, isReturned } from "@/lib/dashboard/progress";
 import type { DateString, PathStep } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -12,18 +12,21 @@ export function NextStep({
   steps,
   today,
   official,
+  inBigStep,
   className,
 }: {
   steps: PathStep[];
   today: DateString;
   /** An unofficial path has only a target date: nothing on it is ever late. */
   official: boolean;
+  /** The steps are one big step's, not the whole path's. */
+  inBigStep?: boolean;
   className?: string;
 }) {
   const t = useTranslations("nextStep");
   const tPath = useTranslations("learningPath");
   const locale = useLocale();
-  const current = steps.find((step) => step.isCurrent);
+  const current = getStepToDo(steps);
   const returned = steps.filter(isReturned);
   const days = current?.dueDate ? daysBetween(today, current.dueDate) : 0;
   const count = Math.abs(days);
@@ -58,14 +61,14 @@ export function NextStep({
             ? tPath("empty")
             : steps.every((step) => step.status === "done")
               ? t("allDone")
-              : t("waiting")}
+              : t(inBigStep ? "waitingBigStep" : "waiting")}
         </p>
       )}
       {returned.map((step) => (
         <p key={step.id} className="mt-3 flex gap-2">
           <Undo2 aria-hidden className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
           <span>
-            {step.isCurrent
+            {step === current
               ? t("returnedCurrent")
               : t.rich("returned", { title: isolated(step.title) })}
           </span>

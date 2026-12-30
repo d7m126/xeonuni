@@ -41,11 +41,25 @@ export type PathStep = {
   isCurrent: boolean;
 };
 
+export type BigStep = {
+  id: string;
+  title: string;
+  steps: PathStep[];
+  status: StepStatus;
+  progress: { done: number; total: number };
+  /** Whether it holds the path's current step. */
+  isCurrent: boolean;
+  startDate?: DateString;
+  endDate?: DateString;
+};
+
 export type PathView = PathKindAndState & {
   id: string;
   title: string;
   goal?: string;
   startDate?: DateString;
+  bigSteps: BigStep[];
+  /** Every step of every big step, in path order. */
   steps: PathStep[];
   progress: { done: number; total: number };
 };

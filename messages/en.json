@@ -74,7 +74,10 @@
         "who": "Your mentor and the admin can see it."
       }
     },
-    "approvedTrack": "Approved. Your mentor and the admin supervise it, and the company counts it."
+    "approvedTrack": "Approved. Your mentor and the admin supervise it, and the company counts it.",
+    "goal": "<label>Goal:</label> {goal}",
+    "bigStep": "Big step",
+    "backTo": "Back to {title}"
   },
   "learningPath": {
     "empty": "No steps yet.",
@@ -97,7 +100,8 @@
     "overdueStep": "Overdue step",
     "returnedStep": "Returned step",
     "start": "Start",
-    "end": "End"
+    "end": "End",
+    "doneOf": "{done} of {total} done"
   },
   "nextStep": {
     "title": "What to do now",
@@ -109,7 +113,8 @@
     "waiting": "Nothing to do on the path right now. Your work is waiting for review.",
     "returned": "Your mentor returned “{title}”. It needs your changes.",
     "returnedCurrent": "Your mentor returned this step. It needs your changes.",
-    "targetDate": "Target date: {date}"
+    "targetDate": "Target date: {date}",
+    "waitingBigStep": "Nothing to do in this big step right now."
   },
   "feedback": {
     "title": "Latest feedback",

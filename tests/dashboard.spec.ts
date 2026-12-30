@@ -4,7 +4,7 @@ import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
-import { linePages, open, trackPages } from "./helpers/pages";
+import { find, linePages, open, pageName, pathPages, stepPages, trackPages } from "./helpers/pages";
 
 const languages = [
   { locale: "en", dir: "ltr", text: en },
@@ -45,15 +45,7 @@ const block = (page: Page, title: string) =>
 
 const pathBlocks = (page: Page) => page.locator("main :is(section, article)[aria-labelledby]");
 const stepButtons = (page: Page) => page.locator("main ol > li > button");
-
-// On each page, the step to open, preferring a step with a link or notes.
-const otherStep = { dashboard: 4, design: 2, speaking: 1, terminal: 0, "testing-habits": 2 };
-
-async function openOtherStep(page: Page, id: keyof typeof otherStep) {
-  const button = stepButtons(page).nth(otherStep[id]);
-  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
-  await expect(page.locator('main [role="region"][id$="-panel"]')).toHaveCount(1);
-}
+const bigLinks = (page: Page) => page.locator("main ol > li > a");
 
 const pageOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -98,13 +90,11 @@ for (const { locale, text } of languages) {
       expect(tracks.y).toBeGreaterThan(Math.max(skills.y, hint.y));
 
       expectNoSkippedLevel(await headingLevels(page));
-      for (const { id, steps: count } of linePages) {
-        if (id) await open(page, locale, id);
+      for (const { id, big } of linePages) {
+        await open(page, locale, id, big);
         expectNoSkippedLevel(await headingLevels(page));
-        const steps = stepButtons(page);
-        await expect(steps).toHaveCount(count);
-        for (let i = 0; i < count; i++) {
-          await steps.nth(i).click();
+        for (const step of await stepButtons(page).all()) {
+          await step.click();
           expectNoSkippedLevel(await headingLevels(page));
         }
       }
@@ -134,8 +124,8 @@ for (const { locale, text } of languages) {
     });
 
     test("no page mentions a check-in", async ({ page }) => {
-      for (const { id } of linePages) {
-        await open(page, locale, id);
+      for (const { id, big } of linePages) {
+        await open(page, locale, id, big);
         await expect(page.locator("body")).not.toContainText(locale === "en" ? /check-?in/i : /المتابعة الأسبوعية/);
       }
     });
@@ -150,11 +140,11 @@ for (const { locale, text } of languages) {
       expect(await blockLines(page, text.feedback.title)).toEqual([text.feedback.title, latestFeedback!.comment, mentorName]);
     });
 
-    test("the hint shows the current step's text and author", async ({ page }) => {
+    test("the hint names the current step and shows its text and author", async ({ page }) => {
       const { path } = await load();
-      const { hint } = path.steps.find((step) => step.isCurrent)!;
+      const { hint, title } = path.steps.find((step) => step.isCurrent)!;
       await open(page, locale);
-      expect(await blockLines(page, text.feedback.hintTitle)).toEqual([text.feedback.hintTitle, hint!.text, hint!.authorName]);
+      expect(await blockLines(page, text.feedback.hintTitle)).toEqual([text.feedback.hintTitle, title, hint!.text, hint!.authorName]);
       await expect(page.getByRole("heading", { name: text.feedback.hintTitle })).toHaveCount(1);
     });
 
@@ -177,7 +167,7 @@ for (const { locale, text } of languages) {
       await expect(section.locator("dl, dt, dd, svg")).toHaveCount(0);
     });
 
-    for (const { id, steps: count } of trackPages) {
+    for (const { id, items: count } of trackPages) {
       test(`the ${id} page shows its progress, next step, state and who can see it`, async ({ page }) => {
         const { tracks } = await load();
         const track = tracks.find((t) => t.id === id)!;
@@ -188,14 +178,13 @@ for (const { locale, text } of languages) {
         await expect(card).toHaveCount(1);
 
         const { done, total } = track.progress;
-        expect(total).toBe(count);
         const words = d("progress", { done: String(done), count: total, number: String(total) });
         await expect(card).toHaveAccessibleName(track.title);
         await expect(card.getByRole("heading", { level: 1 })).toHaveText(track.title);
         await expect(card.getByText(text.pathBlock.kind.self_learning, { exact: true })).toBeVisible();
-        await expect(card.getByText(track.goal!, { exact: true })).toBeVisible();
+        await expect(card.getByText(`${locale === "en" ? "Goal:" : "الهدف:"} ${track.goal}`, { exact: true })).toBeVisible();
         await expect(card.getByText(words, { exact: true })).toBeVisible();
-        await expect(card.locator("ol > li")).toHaveCount(total);
+        await expect(card.locator("ol > li > a")).toHaveCount(count);
 
         const current = track.steps.find((step) => step.isCurrent);
         const next = current ? t("next", { title: current.title }) : text.tracks.allDone;
@@ -244,50 +233,49 @@ for (const { locale, text } of languages) {
     });
 
     test("the state and progress icons are hidden from assistive technology", async ({ page }) => {
-      for (const { id } of linePages) {
-        await open(page, locale, id);
+      for (const { id, big } of linePages) {
+        await open(page, locale, id, big);
         await expect(page.locator("main svg").first()).toBeAttached();
         await expect(page.locator('main svg:not([aria-hidden="true"])')).toHaveCount(0);
       }
     });
 
     test("Arabic pages use only the digits 0-9", async ({ page }) => {
-      for (const { id, steps: count } of linePages) {
-        await open(page, locale, id);
-        const steps = stepButtons(page);
-        await expect(steps).toHaveCount(count);
-        for (let i = 0; i < count; i++) {
-          await steps.nth(i).click();
-          // Text on screen, plus what only assistive technology reads.
-          const all = await page.evaluate(() =>
-            [
-              document.title,
-              document.body.innerText,
-              ...Array.from(document.querySelectorAll("[aria-valuetext], [aria-label]"), (e) =>
-                `${e.getAttribute("aria-valuetext")} ${e.getAttribute("aria-label")}`,
-              ),
-            ].join("\n"),
-          );
-          expect(all).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+      // Text on screen, plus what only assistive technology reads.
+      const expectWestern = async () => {
+        const all = await page.evaluate(() =>
+          [
+            document.title,
+            document.body.innerText,
+            ...Array.from(document.querySelectorAll("[aria-valuetext], [aria-label]"), (e) =>
+              `${e.getAttribute("aria-valuetext")} ${e.getAttribute("aria-label")}`,
+            ),
+          ].join("\n"),
+        );
+        expect(all).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+      };
+      for (const { id, big } of linePages) {
+        await open(page, locale, id, big);
+        await expectWestern();
+        for (const step of await stepButtons(page).all()) {
+          await step.click();
+          await expectWestern();
         }
       }
     });
 
-    test("the only controls are the skip link, header links, track links, the back link and path steps", async ({ page }) => {
+    test("the only controls are the skip link, header links, track links, back links, big steps and steps", async ({ page }) => {
       const { path, tracks } = await load();
       expect([path, ...tracks].reduce((sum, p) => sum + p.steps.length, 0)).toBe(21);
-      for (const { id, steps } of linePages) {
-        await open(page, locale, id);
-        const controls = page.locator(
-          'a, button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"]), [onclick]',
-        );
-        // The dashboard has one link per track; a track page has the link back.
-        const links = id ? 1 : trackPages.length;
+      const controls = page.locator(
+        'a, button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"]), [onclick]',
+      );
+      const expectOnly = async (links: number, buttons: number) => {
         // Skip link, home link, language switch.
-        await expect(controls).toHaveCount(3 + links + steps);
+        await expect(controls).toHaveCount(3 + links + buttons);
         await expect(page.getByRole("banner").locator("a")).toHaveCount(2);
         await expect(page.getByRole("link", { name: text.app.skipToContent })).toHaveCount(1);
-        await expect(stepButtons(page)).toHaveCount(steps);
+        await expect(stepButtons(page)).toHaveCount(buttons);
         await expect(page.getByRole("main").locator("a")).toHaveCount(links);
         // Nothing but links and steps looks clickable.
         const pointers = await page
@@ -297,17 +285,27 @@ for (const { locale, text } of languages) {
             all.filter((e) => getComputedStyle(e).cursor === "pointer" && !e.closest("a, button")).length,
           );
         expect(pointers).toBe(0);
+      };
+      // A path's page links its big steps, plus the tracks (dashboard) or the way back (a track).
+      for (const { id, items } of pathPages) {
+        await open(page, locale, id);
+        await expect(bigLinks(page)).toHaveCount(items);
+        await expectOnly(items + (id ? 1 : trackPages.length), 0);
+      }
+      for (const { id, big, steps } of stepPages) {
+        await open(page, locale, id, big);
+        await expect(bigLinks(page)).toHaveCount(0);
+        await expectOnly(1, steps);
       }
     });
 
     // The project's own size is a computer or a phone.
     for (const width of [320, undefined]) {
-      for (const { id } of linePages) {
-        const name = id ?? "dashboard";
-        test(`${name}: no sideways scroll, accessibility violations or errors at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
+      for (const target of linePages) {
+        test(`${pageName(target)}: no sideways scroll, accessibility violations or errors at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
           const errors = watchErrors(page);
           if (width) await page.setViewportSize({ width, height: 700 });
-          await open(page, locale, id);
+          await open(page, locale, target.id, target.big);
           await expect(pathBlocks(page)).toHaveCount(1);
           await expect(page.locator('main [role="region"][id$="-panel"]')).toHaveCount(0);
           expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
@@ -322,8 +320,14 @@ for (const { locale, text } of languages) {
           expect(outside).toBe(0);
           expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-          // Another step's panel open.
-          await openOtherStep(page, name);
+          // A step's panel open, on a big step's page: its current step, or its last one.
+          if (target.big) {
+            const data = await load();
+            const { steps } = find(data, { id: target.id, big: target.big }).bigStep;
+            const current = steps.findIndex((step) => step.isCurrent);
+            await stepButtons(page).nth(current < 0 ? steps.length - 1 : current).click();
+            await expect(page.locator('main [role="region"][id$="-panel"]')).toHaveCount(1);
+          }
           await page.mouse.move(0, 0);
           await page.waitForTimeout(300);
           expect(await pageOverflow(page)).toBeLessThanOrEqual(0);

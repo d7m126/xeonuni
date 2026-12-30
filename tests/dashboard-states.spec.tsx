@@ -6,6 +6,7 @@ import en from "../messages/en.json";
 // Must come before the components: it replaces the navigation module they import.
 import "./helpers/stub-navigation";
 import { render } from "./helpers/render";
+import { BigStepPage } from "../src/components/big-step-page";
 import { LatestFeedback } from "../src/components/dashboard/latest-feedback";
 import { NextStep } from "../src/components/dashboard/next-step";
 import { SkillGaps } from "../src/components/dashboard/skill-gaps";
@@ -14,7 +15,7 @@ import { LearningPath, type LineStep } from "../src/components/learning-path";
 import { PathBlock } from "../src/components/path-block";
 import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
 import { daysBetween, isReturned } from "../src/lib/dashboard/progress";
-import type { PathKindAndState, PathStep, PathView, StepStatus } from "../src/lib/dashboard/types";
+import type { BigStep, PathKindAndState, PathStep, PathView, StepStatus } from "../src/lib/dashboard/types";
 
 // No browser needed, so run once instead of once per screen size.
 test.skip(({ isMobile }) => isMobile, "does not depend on the screen size");
@@ -45,14 +46,29 @@ function step(status: StepStatus, extra: Partial<PathStep> = {}): PathStep {
   };
 }
 
+function big(steps: PathStep[], extra: Partial<BigStep> = {}): BigStep {
+  return {
+    id: "big",
+    title: "Invented big step",
+    steps,
+    status: "todo",
+    progress: { done: steps.filter((s) => s.status === "done").length, total: steps.length },
+    isCurrent: steps.some((s) => s.isCurrent),
+    ...extra,
+  };
+}
+
+/** A path made of the given big steps, or of one that holds the given steps. */
 function view(extra: Partial<Omit<PathView, "kind" | "state">> & Partial<PathKindAndState> = {}): PathView {
-  const steps = extra.steps ?? [];
+  const bigSteps = extra.bigSteps ?? (extra.steps?.length ? [big(extra.steps)] : []);
+  const steps = bigSteps.flatMap((b) => b.steps);
   return {
     id: "invented",
     kind: "self_learning",
     state: "private",
     title: "Invented track",
     goal: "Invented goal",
+    bigSteps,
     steps,
     progress: { done: steps.filter((s) => s.status === "done").length, total: steps.length },
     ...extra,
@@ -80,7 +96,7 @@ const lineStep = (extra: Partial<LineStep> = {}): LineStep => ({
 });
 
 const line = (steps: LineStep[], official = false, start?: string) =>
-  createElement(LearningPath, { steps, labelledBy: "title", official, start, headingLevel: 3 });
+  createElement(LearningPath, { steps, labelledBy: "title", official, start });
 
 /**
  * Renders with one step selected, as after a click. No step is open at first and static markup
@@ -221,6 +237,12 @@ for (const locale of ["en", "ar"] as const) {
         { hint },
         [text.feedback.title, text.feedback.none, text.feedback.hintTitle, "Invented hint", "Invented admin"],
       ],
+      [
+        "a hint names its step",
+        { feedback, hint, stepTitle: "Invented step" },
+        [text.feedback.title, "Invented comment", "Invented mentor", text.feedback.hintTitle, "Invented step", "Invented hint", "Invented admin"],
+      ],
+      ["no hint means no step name", { feedback, stepTitle: "Invented step" }, [text.feedback.title, "Invented comment", "Invented mentor"]],
     ] as const) {
       test(name, () => {
         expect(lines(locale, createElement(LatestFeedback, props))).toEqual(expected);
@@ -398,22 +420,211 @@ for (const locale of ["en", "ar"] as const) {
     });
 
     test("no step is open at first, with or without a current step", () => {
-      for (const steps of [[step("done"), step("todo", { isCurrent: true })], [step("done"), step("waiting_review")]]) {
-        for (const path of [view({ steps }), view({ kind: "company", state: "official", steps })]) {
-          const html = render(locale, createElement(PathBlock, { path, headingLevel: 2 }));
-          expect(html).not.toContain('role="region"');
-          expect(html).not.toContain("aria-controls");
-          expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
-        }
+      for (const steps of [
+        [lineStep({ isCurrent: false, status: "done" }), lineStep({ id: "two" })],
+        [lineStep({ isCurrent: false, status: "done" }), lineStep({ id: "two", isCurrent: false, status: "waiting_review" })],
+      ]) {
+        const html = render(locale, line(steps));
+        expect(html).not.toContain('role="region"');
+        expect(html).not.toContain("aria-controls");
+        expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
       }
     });
 
     for (const level of [1, 2] as const) {
-      test(`a path block with heading level ${level} puts its open panel one level lower`, () => {
+      test(`a path block with heading level ${level} has that one heading and no step buttons`, () => {
         const steps = [step("todo", { isCurrent: true, returned })];
-        const element = createElement(PathBlock, { path: view({ steps }), headingLevel: level });
-        const html = selecting(steps[0].id, () => render(locale, element));
-        expect(html.match(/<h[1-6]\b/g)).toEqual([`<h${level}`, `<h${level + 1}`, `<h${level + 2}`]);
+        const html = render(locale, createElement(PathBlock, { path: view({ steps }), headingLevel: level }));
+        expect(html.match(/<h[1-6]\b/g)).toEqual([`<h${level}`]);
+        expect(html).not.toContain("<button");
+        expect(html).not.toContain('role="region"');
+      });
+    }
+
+    test("an open step's panel has a level 2 title and a level 3 comment", () => {
+      const html = openHtml(locale, [lineStep({ returned: { comment: "Invented comment", date: today } })]);
+      expect(html.match(/<h[1-6]\b/g)).toEqual(["<h2", "<h3"]);
+    });
+
+    const doneOf = (done: number, total: number) =>
+      ({ en: `${done} of ${total} done`, ar: `أُنجز ${done} من ${total}` })[locale];
+    const bigSteps = [
+      big([step("done"), step("done", { id: "b" })], { id: "first", title: "Invented first", status: "done" }),
+      big([step("todo", { id: "c", isCurrent: true, isOverdue: true }), step("in_progress", { id: "d", returned })], {
+        id: "second",
+        title: "Invented second",
+        status: "in_progress",
+        endDate: inDays(3),
+      }),
+      big([step("waiting_review", { id: "e", returned })], {
+        id: "third",
+        title: "Invented third",
+        status: "waiting_review",
+        endDate: inDays(9),
+      }),
+    ];
+
+    for (const [kind, base] of [
+      ["company", "/dashboard/steps"],
+      ["shared_plan", "/dashboard/steps"],
+      ["self_learning", "/dashboard/tracks/invented"],
+    ] as const) {
+      test(`the big steps of a ${kind} path are links with their address, progress and marks`, () => {
+        const path = view({ kind, state: "official", bigSteps, startDate: inDays(-5) });
+        const html = render(locale, createElement(PathBlock, { path, headingLevel: 2 }));
+        const links = html.match(/<a [\s\S]*?<\/a>/g)!;
+        expect(links.map((a) => a.match(/href="([^"]*)"/)![1])).toEqual(
+          ["first", "second", "third"].map((id) => `${base}/${id}`),
+        );
+        const words = links.map((a) => a.replace(/<[^>]*>/g, "\n").split("\n").filter(Boolean));
+        const { status, overdueStep, returnedStep } = text.learningPath;
+        expect(words).toEqual([
+          ["Invented first", status.done, doneOf(2, 2)],
+          ["Invented second", status.in_progress, doneOf(0, 2), overdueStep, returnedStep],
+          ["Invented third", status.waiting_review, doneOf(0, 1)],
+        ]);
+        expect(links.map((a) => a.includes('aria-current="step"'))).toEqual([false, true, false]);
+        // Only the path's start, above the first, and the last big step's end.
+        const items = html.split("<li").slice(1);
+        expect(items.map((li) => li.match(/<p\b/g)?.length ?? 0)).toEqual([1, 0, 1]);
+        expect(items[0]).toContain(text.learningPath.start);
+        expect(items[0]).toContain("10 ");
+        expect(items[2]).toContain(text.learningPath.end);
+        expect(items[2]).toContain("24 ");
+        expect(html).not.toContain("<button");
+      });
+    }
+
+    test("a path's goal is written with its label, and no goal means no label", () => {
+      const label = { en: "Goal:", ar: "الهدف:" }[locale];
+      const block = (goal?: string) => render(locale, createElement(PathBlock, { path: view({ goal }), headingLevel: 2 }));
+      expect(block("Invented goal")).toContain(`>${label}</span> <bdi>Invented goal</bdi>`);
+      expect(block(undefined)).not.toContain(label);
+    });
+
+    /** A big step's own page, made of invented data. */
+    const bigPage = (
+      steps: PathStep[],
+      extra: {
+        path?: Parameters<typeof view>[0];
+        feedback?: boolean;
+        skills?: boolean;
+      } = {},
+    ) =>
+      createElement(BigStepPage, {
+        today,
+        path: view(extra.path),
+        bigStep: big(steps),
+        latestFeedback: extra.feedback
+          ? { comment: "Invented feedback", mentorName: "Invented mentor", date: today }
+          : undefined,
+        skillGaps: extra.skills
+          ? [{ id: "a", name: "Invented skill", requiredLevel: 3, mentorRating: 1, selfRating: 2 }]
+          : [],
+      });
+    const elsewhere = { en: "Nothing to do in this big step right now.", ar: "ليس عليك شيء في هذه الخطوة الكبرى الآن." }[locale];
+
+    for (const [name, steps, expected] of [
+      ["the current step elsewhere", [step("todo"), step("todo", { id: "two" })], elsewhere],
+      ["only work waiting for review", [step("done"), step("waiting_review")], elsewhere],
+      ["all done", [step("done")], text.nextStep.allDone],
+    ] as const) {
+      test(`a big step page with ${name} says so, and leaves out empty feedback and skills`, () => {
+        const shown = lines(locale, bigPage([...steps]));
+        const at = shown.indexOf(text.nextStep.title);
+        expect(shown.slice(at)).toEqual([text.nextStep.title, expected]);
+        for (const title of [text.feedback.title, text.feedback.hintTitle, text.skillGaps.title, text.tracks.title]) {
+          expect(shown).not.toContain(title);
+        }
+      });
+    }
+
+    test("a big step page shows feedback, hint and skills only when it has them", () => {
+      const plain = [step("done")];
+      const onlyFeedback = lines(locale, bigPage(plain, { feedback: true }));
+      expect(onlyFeedback).toContain("Invented feedback");
+      expect(onlyFeedback).not.toContain(text.skillGaps.title);
+      expect(onlyFeedback).not.toContain(text.feedback.hintTitle);
+      const onlySkills = lines(locale, bigPage(plain, { skills: true }));
+      expect(onlySkills).toContain("Invented skill");
+      expect(onlySkills).not.toContain(text.feedback.title);
+      const hint = { text: "Invented hint", authorName: "Invented admin" };
+      const onlyHint = lines(locale, bigPage([step("todo", { isCurrent: true, hint })]));
+      const at = onlyHint.indexOf(text.feedback.title);
+      expect(onlyHint.slice(at)).toEqual([
+        text.feedback.title,
+        text.feedback.none,
+        text.feedback.hintTitle,
+        "Invented step",
+        "Invented hint",
+        "Invented admin",
+      ]);
+    });
+
+    // What a big step shows when the path's current step is in another one.
+    const hinted = { hint: { text: "Invented hint", authorName: "Invented admin" } };
+    const first = (status: StepStatus, extra: Partial<PathStep> = {}) =>
+      step(status, { id: "one", title: "Invented first", dueDate: undefined, ...hinted, ...extra });
+    for (const [name, steps, shownTitle] of [
+      ["holding the current step", [step("in_progress", { id: "x" }), first("todo", { isCurrent: true })], "Invented first"],
+      ["with a step in progress", [step("done"), first("in_progress")], "Invented first"],
+      ["with a returned step", [step("done"), first("todo", { returned })], "Invented first"],
+      ["with an overdue step", [step("done"), first("todo", { isOverdue: true, dueDate: inDays(-2) })], "Invented first"],
+      ["with one step done and the rest to do", [step("done"), first("todo"), step("todo", { id: "x" })], "Invented first"],
+      ["with one step waiting for review and the rest to do", [step("waiting_review"), first("todo")], "Invented first"],
+      ["not started yet", [first("todo"), step("todo")], undefined],
+      ["with only waiting and done steps", [step("done"), first("waiting_review")], undefined],
+    ] as const) {
+      test(`a big step ${name}: what to do now and the hint`, () => {
+        const shown = lines(locale, bigPage([...steps]));
+        const now = shown.slice(shown.indexOf(text.nextStep.title) + 1);
+        if (shownTitle) {
+          expect(now[0]).toBe(shownTitle);
+          expect(shown).not.toContain(elsewhere);
+          const at = shown.indexOf(text.feedback.hintTitle);
+          expect(shown.slice(at, at + 4)).toEqual([text.feedback.hintTitle, shownTitle, "Invented hint", "Invented admin"]);
+        } else {
+          expect(now).toEqual([elsewhere]);
+          expect(shown).not.toContain(text.feedback.hintTitle);
+          expect(shown).not.toContain("Invented hint");
+        }
+      });
+    }
+
+    test("a returned step shown as the one to do is called this step", () => {
+      const shown = lines(locale, bigPage([step("done"), first("todo", { returned })]));
+      expect(shown).toContain(text.nextStep.returnedCurrent);
+    });
+
+    test("an overdue step in another big step says how late it is", () => {
+      const steps = [first("todo", { isOverdue: true, dueDate: inDays(-2) })];
+      const shown = lines(locale, bigPage(steps, { path: { kind: "company", state: "official" } }));
+      expect(shown).toContain(form(text.nextStep.late, locale === "en" ? "other" : "two", 2));
+    });
+
+    for (const pair of [
+      { kind: "company", state: "official" },
+      { kind: "self_learning", state: "private" },
+    ] satisfies PathKindAndState[]) {
+      const { kind } = pair;
+      test(`a ${kind} big step page names its kind and goes back to the right place`, () => {
+        const html = render(locale, bigPage([step("done")], { path: pair }));
+        expect(html.match(/<a [^>]*href="([^"]*)"/)![1]).toBe(
+          kind === "company" ? "/dashboard" : "/dashboard/tracks/invented",
+        );
+        expect(html).toContain("<bdi>Invented track</bdi>");
+        expect(html.match(/<h1\b/g)).toHaveLength(1);
+        expect(html).toContain(`>${{ en: "Big step", ar: "خطوة كبرى" }[locale]}</p>`);
+      });
+    }
+
+    for (const state of ["private", "shared", "waiting_approval"] as const) {
+      test(`a ${state} track's big step page shows only target dates, never late`, () => {
+        // Even if the data wrongly called it overdue.
+        const steps = [step("todo", { isCurrent: true, dueDate: inDays(-4) })];
+        const shown = lines(locale, bigPage(steps, { path: { state } })).join("\n");
+        expect(shown).toContain(text.nextStep.targetDate.replace("{date}", locale === "en" ? "11 March 2027" : "11 مارس 2027"));
+        expect(shown).not.toMatch(locale === "en" ? /late|overdue|deadline|\bdue\b/i : /متأخر|تأخر|النهائي/);
       });
     }
 
@@ -455,6 +666,18 @@ for (const locale of ["en", "ar"] as const) {
           expected.map(([key, date]) => ({ index: key === "start" ? 0 : 1, label: text.learningPath[key], date })),
         );
         expect(html.match(/<p\b/g) ?? []).toHaveLength(expected.length);
+      });
+    }
+
+    // The line opens with the item before the current one at its start edge.
+    for (const [current, anchor] of [[0, 0], [1, 0], [2, 1], [3, 2], [undefined, 3]] as const) {
+      test(`with ${current === undefined ? "every step done" : `step ${current + 1} current`}, the line starts at step ${anchor + 1}`, () => {
+        const steps = [0, 1, 2, 3, 4].map((i) =>
+          lineStep({ id: `s${i}`, status: current === undefined ? "done" : "todo", isCurrent: i === current }),
+        );
+        // With every step done the anchor is the one before the last.
+        const items = render(locale, line(steps)).split("<li").slice(1);
+        expect(items.flatMap((item, i) => (item.includes("data-anchor") ? [i] : []))).toEqual([anchor]);
       });
     }
 
@@ -652,10 +875,10 @@ test("English text on the Arabic page is kept apart with <bdi>", () => {
   const tracks = render("ar", createElement(Tracks, { tracks: [track] }));
   // In the list: the track's name and the title inside the "next" sentence.
   expect(tracks.split(isolatedTitle)).toHaveLength(3);
-  const element = createElement(PathBlock, { path: track, headingLevel: 1 });
-  const trackPage = selecting(track.steps[0].id, () => render("ar", element));
-  // The track's name, the "next" sentence, the step on the line and the panel's heading.
-  expect(trackPage.split(isolatedTitle)).toHaveLength(5);
+  const named = view({ title, goal: comment, bigSteps: [big(track.steps, { title })] });
+  const trackPage = render("ar", createElement(PathBlock, { path: named, headingLevel: 1 }));
+  // The track's name, the "next" sentence and the big step on the line.
+  expect(trackPage.split(isolatedTitle)).toHaveLength(4);
   expect(trackPage).toContain(`<bdi>${comment}</bdi>`);
 
   const panel = openHtml("ar", [

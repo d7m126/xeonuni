@@ -1,10 +1,9 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { BackLink } from "@/components/back-link";
 import { PathBlock } from "@/components/path-block";
-import { Link } from "@/i18n/navigation";
 import { getTrack } from "@/lib/dashboard/get-trainee-dashboard";
 
 type Props = PageProps<"/[locale]/dashboard/tracks/[trackId]">;
@@ -29,13 +28,7 @@ export default async function TrackPage(props: Props) {
 
   return (
     <div className="wrap-anywhere">
-      <Link
-        href="/dashboard"
-        className="mb-6 inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-primary underline underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
-      >
-        <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:-scale-x-100" />
-        {t("back")}
-      </Link>
+      <BackLink href="/dashboard">{t("back")}</BackLink>
       <PathBlock path={track} headingLevel={1} />
     </div>
   );

@@ -13,7 +13,7 @@ type SampleSkill = {
   selfRating: SkillLevel;
 };
 
-type SampleStep = {
+export type SampleStep = {
   id: string;
   title: Text;
   description?: Text;
@@ -29,6 +29,8 @@ type SampleStep = {
 type SampleFeedback = {
   comment: Text;
   inDays: number;
+  /** A step of the main path; missing for a general comment. */
+  stepId?: string;
 };
 
 export type SamplePath = PathKindAndState & {
@@ -36,7 +38,7 @@ export type SamplePath = PathKindAndState & {
   title: Text;
   goal?: Text;
   startsInDays?: number;
-  steps: SampleStep[];
+  bigSteps: { id: string; title: Text; steps: SampleStep[] }[];
 };
 
 const mentorName: Text = { en: "Khalid Nasser", ar: "خالد ناصر" };
@@ -56,107 +58,135 @@ export const sampleData: {
     kind: "company",
     state: "official",
     title: { en: "Junior web developer", ar: "مطوّر ويب مبتدئ" },
+    goal: {
+      en: "Build a complete web page and present it on your own.",
+      ar: "بناء صفحة ويب كاملة وعرضها دون مساعدة.",
+    },
     startsInDays: -56,
     // In due date order.
-    steps: [
+    bigSteps: [
       {
-        id: "setup",
-        title: { en: "Set up your work tools", ar: "إعداد أدوات العمل" },
-        description: {
-          en: "Install the editor and Git, then run the training project on your computer.",
-          ar: "ثبّت المحرر ونظام Git، ثم شغّل مشروع التدريب على جهازك.",
-        },
-        dueInDays: -49,
-        status: "done",
-      },
-      {
-        id: "git",
-        title: { en: "Work with Git", ar: "العمل باستخدام Git" },
-        description: {
-          en: "Create a branch, commit your changes and open a pull request.",
-          ar: "أنشئ فرعًا، واحفظ تغييراتك فيه، ثم افتح طلب دمج.",
-        },
-        dueInDays: -28,
-        status: "done",
-        skillId: "git",
-      },
-      {
-        id: "page",
-        title: { en: "Build a responsive page", ar: "بناء صفحة متجاوبة" },
-        description: {
-          en: "Build a page that works well on both phones and computers.",
-          ar: "ابنِ صفحة تعمل جيدًا على الهواتف وأجهزة الحاسوب.",
-        },
-        dueInDays: -10,
-        status: "waiting_review",
-        skillId: "css",
-      },
-      {
-        id: "form",
-        title: { en: "Add a form with validation", ar: "إضافة نموذج مع التحقق من المدخلات" },
-        description: {
-          en: "Build a contact form that explains each mistake clearly.",
-          ar: "ابنِ نموذج تواصل يوضّح كل خطأ بعبارة مفهومة.",
-        },
-        dueInDays: -3,
-        status: "in_progress",
-        skillId: "typescript",
-        hint: {
-          text: {
-            en: "Start with the required fields, then show each mistake next to its field.",
-            ar: "ابدأ بالحقول المطلوبة، ثم أظهر كل خطأ بجانب حقله.",
+        id: "get-ready",
+        title: { en: "Get ready", ar: "الاستعداد" },
+        steps: [
+          {
+            id: "setup",
+            title: { en: "Set up your work tools", ar: "إعداد أدوات العمل" },
+            description: {
+              en: "Install the editor and Git, then run the training project on your computer.",
+              ar: "ثبّت المحرر ونظام Git، ثم شغّل مشروع التدريب على جهازك.",
+            },
+            dueInDays: -49,
+            status: "done",
           },
-          authorName: mentorName,
-        },
-      },
-      {
-        id: "accessibility",
-        title: { en: "Check accessibility", ar: "فحص سهولة الوصول" },
-        description: {
-          en: "Make sure every part of your page can be used with a keyboard.",
-          ar: "تأكد من إمكانية استخدام كل جزء في صفحتك بلوحة المفاتيح.",
-        },
-        dueInDays: 4,
-        status: "in_progress",
-        skillId: "accessibility",
-        returned: {
-          comment: {
-            en: "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.",
-            ar: "بداية جيدة. ما زال فتح القائمة بلوحة المفاتيح غير ممكن. أصلح ذلك ثم أرسل العمل مرة أخرى.",
+          {
+            id: "git",
+            title: { en: "Work with Git", ar: "العمل باستخدام Git" },
+            description: {
+              en: "Create a branch, commit your changes and open a pull request.",
+              ar: "أنشئ فرعًا، واحفظ تغييراتك فيه، ثم افتح طلب دمج.",
+            },
+            dueInDays: -28,
+            status: "done",
+            skillId: "git",
           },
-          inDays: -1,
-        },
+        ],
       },
       {
-        id: "api",
-        title: { en: "Show data from an API", ar: "عرض بيانات من واجهة برمجية" },
-        description: {
-          en: "Fetch a list and handle the loading, empty and error states.",
-          ar: "اجلب قائمة وتعامل مع حالات التحميل والقائمة الفارغة والخطأ.",
-        },
-        dueInDays: 14,
-        status: "todo",
-        skillId: "typescript",
+        id: "web-pages",
+        title: { en: "Build web pages", ar: "بناء صفحات الويب" },
+        steps: [
+          {
+            id: "page",
+            title: { en: "Build a responsive page", ar: "بناء صفحة متجاوبة" },
+            description: {
+              en: "Build a page that works well on both phones and computers.",
+              ar: "ابنِ صفحة تعمل جيدًا على الهواتف وأجهزة الحاسوب.",
+            },
+            dueInDays: -10,
+            status: "waiting_review",
+            skillId: "css",
+          },
+          {
+            id: "form",
+            title: { en: "Add a form with validation", ar: "إضافة نموذج مع التحقق من المدخلات" },
+            description: {
+              en: "Build a contact form that explains each mistake clearly.",
+              ar: "ابنِ نموذج تواصل يوضّح كل خطأ بعبارة مفهومة.",
+            },
+            dueInDays: -3,
+            status: "in_progress",
+            skillId: "typescript",
+            hint: {
+              text: {
+                en: "Start with the required fields, then show each mistake next to its field.",
+                ar: "ابدأ بالحقول المطلوبة، ثم أظهر كل خطأ بجانب حقله.",
+              },
+              authorName: mentorName,
+            },
+          },
+          {
+            id: "accessibility",
+            title: { en: "Check accessibility", ar: "فحص سهولة الوصول" },
+            description: {
+              en: "Make sure every part of your page can be used with a keyboard.",
+              ar: "تأكد من إمكانية استخدام كل جزء في صفحتك بلوحة المفاتيح.",
+            },
+            dueInDays: 4,
+            status: "in_progress",
+            skillId: "accessibility",
+            returned: {
+              comment: {
+                en: "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.",
+                ar: "بداية جيدة. ما زال فتح القائمة بلوحة المفاتيح غير ممكن. أصلح ذلك ثم أرسل العمل مرة أخرى.",
+              },
+              inDays: -1,
+            },
+          },
+        ],
       },
       {
-        id: "testing",
-        title: { en: "Write your first tests", ar: "كتابة اختباراتك الأولى" },
-        description: {
-          en: "Test the main things a visitor does on your pages.",
-          ar: "اختبر أهم ما يفعله الزائر في صفحاتك.",
-        },
-        dueInDays: 24,
-        status: "todo",
+        id: "data-tests",
+        title: { en: "Data and tests", ar: "البيانات والاختبارات" },
+        steps: [
+          {
+            id: "api",
+            title: { en: "Show data from an API", ar: "عرض بيانات من واجهة برمجية" },
+            description: {
+              en: "Fetch a list and handle the loading, empty and error states.",
+              ar: "اجلب قائمة وتعامل مع حالات التحميل والقائمة الفارغة والخطأ.",
+            },
+            dueInDays: 14,
+            status: "todo",
+            skillId: "typescript",
+          },
+          {
+            id: "testing",
+            title: { en: "Write your first tests", ar: "كتابة اختباراتك الأولى" },
+            description: {
+              en: "Test the main things a visitor does on your pages.",
+              ar: "اختبر أهم ما يفعله الزائر في صفحاتك.",
+            },
+            dueInDays: 24,
+            status: "todo",
+          },
+        ],
       },
       {
-        id: "project",
-        title: { en: "Present your final project", ar: "عرض مشروعك النهائي" },
-        description: {
-          en: "Show your work to the team and explain the choices you made.",
-          ar: "اعرض عملك على الفريق واشرح القرارات التي اتخذتها.",
-        },
-        dueInDays: 35,
-        status: "todo",
+        id: "final-project",
+        title: { en: "Final project", ar: "المشروع النهائي" },
+        steps: [
+          {
+            id: "project",
+            title: { en: "Present your final project", ar: "عرض مشروعك النهائي" },
+            description: {
+              en: "Show your work to the team and explain the choices you made.",
+              ar: "اعرض عملك على الفريق واشرح القرارات التي اتخذتها.",
+            },
+            dueInDays: 35,
+            status: "todo",
+          },
+        ],
       },
     ],
   },
@@ -204,6 +234,7 @@ export const sampleData: {
         ar: "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها.",
       },
       inDays: -27,
+      stepId: "git",
     },
     {
       comment: {
@@ -224,33 +255,45 @@ export const sampleData: {
         ar: "أن أصمم شاشة بسيطة قبل برمجتها.",
       },
       startsInDays: -14,
-      steps: [
+      bigSteps: [
         {
-          id: "color",
-          title: { en: "Learn about color and contrast", ar: "التعرّف على الألوان والتباين" },
-          status: "done",
-          skillId: "accessibility",
+          id: "basics",
+          title: { en: "Learn the basics", ar: "تعلّم الأساسيات" },
+          steps: [
+            {
+              id: "color",
+              title: { en: "Learn about color and contrast", ar: "التعرّف على الألوان والتباين" },
+              status: "done",
+              skillId: "accessibility",
+            },
+            {
+              id: "layout",
+              title: { en: "Study page layout", ar: "دراسة تخطيط الصفحات" },
+              status: "waiting_review",
+              link: "https://example.com/layout",
+            },
+          ],
         },
         {
-          id: "layout",
-          title: { en: "Study page layout", ar: "دراسة تخطيط الصفحات" },
-          status: "waiting_review",
-          link: "https://example.com/layout",
-        },
-        {
-          id: "sketch",
-          title: { en: "Sketch three screens", ar: "رسم ثلاث شاشات أولية" },
-          status: "todo",
-          notes: {
-            en: "Start with the phone size.",
-            ar: "ابدأ بمقاس الهاتف.",
-          },
-          dueInDays: 7,
-        },
-        {
-          id: "review",
-          title: { en: "Ask a colleague for an opinion", ar: "طلب رأي أحد الزملاء" },
-          status: "todo",
+          id: "practice-design",
+          title: { en: "Try it out", ar: "التطبيق العملي" },
+          steps: [
+            {
+              id: "sketch",
+              title: { en: "Sketch three screens", ar: "رسم ثلاث شاشات أولية" },
+              status: "todo",
+              notes: {
+                en: "Start with the phone size.",
+                ar: "ابدأ بمقاس الهاتف.",
+              },
+              dueInDays: 7,
+            },
+            {
+              id: "review",
+              title: { en: "Ask a colleague for an opinion", ar: "طلب رأي أحد الزملاء" },
+              status: "todo",
+            },
+          ],
         },
       ],
     },
@@ -263,25 +306,37 @@ export const sampleData: {
         en: "Present my work without reading from notes.",
         ar: "أن أعرض عملي دون القراءة من الأوراق.",
       },
-      steps: [
+      bigSteps: [
         {
-          id: "outline",
-          title: { en: "Write a short talk outline", ar: "كتابة مخطط لحديث قصير" },
-          status: "done",
-          skillId: "communication",
+          id: "prepare",
+          title: { en: "Prepare", ar: "التحضير" },
+          steps: [
+            {
+              id: "outline",
+              title: { en: "Write a short talk outline", ar: "كتابة مخطط لحديث قصير" },
+              status: "done",
+              skillId: "communication",
+            },
+            {
+              id: "practice",
+              title: { en: "Practice and record myself", ar: "التدرّب وتسجيل حديثي" },
+              status: "todo",
+              dueInDays: 10,
+              skillId: "communication",
+            },
+          ],
         },
         {
-          id: "practice",
-          title: { en: "Practice and record myself", ar: "التدرّب وتسجيل حديثي" },
-          status: "todo",
-          dueInDays: 10,
-          skillId: "communication",
-        },
-        {
-          id: "present",
-          title: { en: "Give a five-minute talk", ar: "تقديم حديث مدته خمس دقائق" },
-          status: "todo",
-          dueInDays: 30,
+          id: "present-talk",
+          title: { en: "Give the talk", ar: "تقديم الحديث" },
+          steps: [
+            {
+              id: "present",
+              title: { en: "Give a five-minute talk", ar: "تقديم حديث مدته خمس دقائق" },
+              status: "todo",
+              dueInDays: 30,
+            },
+          ],
         },
       ],
     },
@@ -294,22 +349,34 @@ export const sampleData: {
         en: "Do my daily tasks from the command line.",
         ar: "أن أنجز مهامي اليومية من سطر الأوامر.",
       },
-      steps: [
+      bigSteps: [
         {
-          id: "files",
-          title: { en: "Move around files and folders", ar: "التنقل بين الملفات والمجلدات" },
-          status: "done",
-          link: "https://example.com/terminal",
+          id: "files-search",
+          title: { en: "Files and search", ar: "الملفات والبحث" },
+          steps: [
+            {
+              id: "files",
+              title: { en: "Move around files and folders", ar: "التنقل بين الملفات والمجلدات" },
+              status: "done",
+              link: "https://example.com/terminal",
+            },
+            {
+              id: "search",
+              title: { en: "Search inside files", ar: "البحث داخل الملفات" },
+              status: "done",
+            },
+          ],
         },
         {
-          id: "search",
-          title: { en: "Search inside files", ar: "البحث داخل الملفات" },
-          status: "done",
-        },
-        {
-          id: "scripts",
-          title: { en: "Run project scripts", ar: "تشغيل أوامر المشروع" },
-          status: "done",
+          id: "project-scripts",
+          title: { en: "Project scripts", ar: "أوامر المشروع" },
+          steps: [
+            {
+              id: "scripts",
+              title: { en: "Run project scripts", ar: "تشغيل أوامر المشروع" },
+              status: "done",
+            },
+          ],
         },
       ],
     },
@@ -322,24 +389,36 @@ export const sampleData: {
         en: "Test my work before I ask for a review.",
         ar: "أن أختبر عملي قبل أن أطلب مراجعته.",
       },
-      steps: [
+      bigSteps: [
         {
-          id: "read",
-          title: { en: "Read about kinds of tests", ar: "القراءة عن أنواع الاختبارات" },
-          status: "todo",
+          id: "plan",
+          title: { en: "Plan the tests", ar: "التخطيط للاختبار" },
+          steps: [
+            {
+              id: "read",
+              title: { en: "Read about kinds of tests", ar: "القراءة عن أنواع الاختبارات" },
+              status: "todo",
+            },
+            {
+              id: "checklist",
+              title: { en: "Write a testing checklist", ar: "إعداد قائمة تحقق للاختبار" },
+              status: "todo",
+              dueInDays: 12,
+            },
+          ],
         },
         {
-          id: "checklist",
-          title: { en: "Write a testing checklist", ar: "إعداد قائمة تحقق للاختبار" },
-          status: "todo",
-          dueInDays: 12,
-        },
-        {
-          id: "apply",
-          title: { en: "Apply the checklist to one page", ar: "تطبيق القائمة على إحدى الصفحات" },
-          status: "todo",
-          dueInDays: 20,
-          skillId: "accessibility",
+          id: "use",
+          title: { en: "Use the plan", ar: "تطبيق الخطة" },
+          steps: [
+            {
+              id: "apply",
+              title: { en: "Apply the checklist to one page", ar: "تطبيق القائمة على إحدى الصفحات" },
+              status: "todo",
+              dueInDays: 20,
+              skillId: "accessibility",
+            },
+          ],
         },
       ],
     },

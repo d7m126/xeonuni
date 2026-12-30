@@ -2,7 +2,8 @@ import { BadgeCheck, Eye, Hourglass, Lock } from "lucide-react";
 import { useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
-import { LearningPath } from "@/components/learning-path";
+import { BigStepLine } from "@/components/learning-path";
+import { isReturned } from "@/lib/dashboard/progress";
 import type { PathState, PathView } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
 
@@ -62,9 +63,10 @@ export function NextLine({ path }: { path: PathView }) {
   );
 }
 
-/** One learning path: what it is, its progress and its line of steps. */
+/** One learning path: what it is, its goal and progress, and its line of big steps. */
 export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel: 1 | 2 }) {
   const t = useTranslations("pathBlock");
+  const tLine = useTranslations("learningPath");
   const progressText = useProgressText();
   const locale = useLocale();
   const titleId = useId();
@@ -73,11 +75,20 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
   const isTrack = path.kind === "self_learning";
   const Wrapper = isTrack ? "article" : "section";
   const Heading = `h${headingLevel}` as const;
-  // Dates become text here, so the browser never formats them differently from the server.
-  const steps = path.steps.map(({ dueDate, returned, ...step }) => ({
-    ...step,
-    due: dueDate && formatDate(dueDate, locale),
-    returned: returned && { ...returned, date: formatDate(returned.date, locale) },
+  const base = isTrack ? `/dashboard/tracks/${path.id}` : "/dashboard/steps";
+  const end = path.bigSteps.at(-1)?.endDate;
+  const bigSteps = path.bigSteps.map(({ id, title, status, isCurrent, progress, steps }) => ({
+    id,
+    title,
+    status,
+    isCurrent,
+    href: `${base}/${id}`,
+    progress: tLine("doneOf", {
+      done: formatNumber(progress.done, locale),
+      total: formatNumber(progress.total, locale),
+    }),
+    overdue: steps.some((step) => step.isOverdue),
+    returned: steps.some(isReturned),
   }));
 
   return (
@@ -94,8 +105,11 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
         <bdi>{path.title}</bdi>
       </Heading>
       {path.goal && (
-        <p className="mt-1 max-w-2xl leading-relaxed text-muted-foreground">
-          <bdi>{path.goal}</bdi>
+        <p className="mt-2 max-w-2xl leading-relaxed">
+          {t.rich("goal", {
+            label: (chunks) => <span className="font-semibold">{chunks}</span>,
+            goal: isolated(path.goal),
+          })}
         </p>
       )}
       {/* A company path is always official, so it needs no state or audience. */}
@@ -120,12 +134,11 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
           <NextLine path={path} />
         </div>
       )}
-      <LearningPath
-        steps={steps}
+      <BigStepLine
+        bigSteps={bigSteps}
         labelledBy={titleId}
-        official={path.state === "official"}
         start={path.startDate && formatDate(path.startDate, locale)}
-        headingLevel={headingLevel === 1 ? 2 : 3}
+        end={end && formatDate(end, locale)}
       />
     </Wrapper>
   );

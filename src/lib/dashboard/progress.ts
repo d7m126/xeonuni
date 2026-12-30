@@ -27,6 +27,21 @@ export function getCurrentStep<T extends { status: StepStatus }>(steps: readonly
   return steps.find((step) => isOpen(step.status));
 }
 
+/**
+ * The step to show as the one to do now: the path's current step when it is among these. Otherwise,
+ * for a big step with a step that is past "todo", returned or overdue, its first open step.
+ */
+export function getStepToDo<
+  T extends { status: StepStatus; isCurrent: boolean; isOverdue: boolean; returned?: unknown },
+>(steps: readonly T[]) {
+  const current = steps.find((step) => step.isCurrent);
+  if (current) return current;
+  const started = steps.some(
+    (step) => step.status !== "todo" || step.isOverdue || isReturned(step),
+  );
+  return started ? getCurrentStep(steps) : undefined;
+}
+
 /** Skills where the mentor's rating is below the required level, largest gap first. */
 export function getSkillGaps<T extends { requiredLevel: SkillLevel; mentorRating: SkillLevel }>(
   skills: readonly T[],
@@ -37,6 +52,27 @@ export function getSkillGaps<T extends { requiredLevel: SkillLevel; mentorRating
 
 export function getProgress(steps: readonly { status: StepStatus }[]) {
   return { done: steps.filter((step) => step.status === "done").length, total: steps.length };
+}
+
+/** A big step has no status of its own: it follows its steps. */
+export function getBigStepStatus(steps: readonly { status: StepStatus }[]): StepStatus {
+  if (steps.every((step) => step.status === "todo")) return "todo";
+  if (steps.every((step) => step.status === "done")) return "done";
+  return steps.some((step) => isOpen(step.status)) ? "in_progress" : "waiting_review";
+}
+
+/**
+ * A big step ends on its last step's date and starts where the one before it ends; the first starts
+ * with the path. A missing date stays missing.
+ */
+export function getBigStepDates(
+  bigSteps: readonly { steps: readonly { dueDate?: DateString }[] }[],
+  pathStart?: DateString,
+) {
+  return bigSteps.map((bigStep, index) => ({
+    startDate: index === 0 ? pathStart : bigSteps[index - 1].steps.at(-1)?.dueDate,
+    endDate: bigStep.steps.at(-1)?.dueDate,
+  }));
 }
 
 /** Whole calendar days from one date to another: negative when the other date is earlier. */
