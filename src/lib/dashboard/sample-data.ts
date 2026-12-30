@@ -1,0 +1,310 @@
+// Invented data only, until login and the database exist.
+// Dates are day offsets from today (negative is in the past), so the sample never goes stale.
+import type { Locale } from "@/i18n/routing";
+import type { SkillLevel, StepStatus } from "./types";
+
+type Text = Record<Locale, string>;
+
+type SampleSkill = {
+  id: string;
+  name: Text;
+  requiredLevel: SkillLevel;
+  mentorRating: SkillLevel;
+  selfRating: SkillLevel;
+};
+
+type SampleStep = {
+  id: string;
+  title: Text;
+  description: Text;
+  dueInDays: number;
+  status: StepStatus;
+  skillId?: string;
+  returned?: { comment: Text; inDays: number };
+};
+
+type SampleFeedback = {
+  comment: Text;
+  inDays: number;
+  stepId?: string;
+};
+
+type SampleTrack = {
+  id: string;
+  name: Text;
+  goal: Text;
+  isPublic: boolean;
+  steps: {
+    id: string;
+    title: Text;
+    done: boolean;
+    link?: string;
+    notes?: Text;
+    targetInDays?: number;
+    skillId?: string;
+  }[];
+};
+
+export const sampleData: {
+  traineeName: Text;
+  mentorName: Text;
+  path: { title: Text; weeks: number; steps: SampleStep[] };
+  skills: SampleSkill[];
+  nextCheckInDays: number;
+  feedback: SampleFeedback[];
+  tracks: SampleTrack[];
+} = {
+  traineeName: { en: "Omar Salem", ar: "عمر سالم" },
+  mentorName: { en: "Khalid Nasser", ar: "خالد ناصر" },
+  path: {
+    title: { en: "Junior web developer", ar: "مطوّر ويب مبتدئ" },
+    weeks: 12,
+    // In due date order.
+    steps: [
+      {
+        id: "setup",
+        title: { en: "Set up your work tools", ar: "إعداد أدوات العمل" },
+        description: {
+          en: "Install the editor and Git, then run the training project on your computer.",
+          ar: "ثبّت المحرر ونظام Git، ثم شغّل مشروع التدريب على جهازك.",
+        },
+        dueInDays: -49,
+        status: "done",
+      },
+      {
+        id: "git",
+        title: { en: "Work with Git", ar: "العمل باستخدام Git" },
+        description: {
+          en: "Create a branch, commit your changes and open a pull request.",
+          ar: "أنشئ فرعًا، واحفظ تغييراتك فيه، ثم افتح طلب دمج.",
+        },
+        dueInDays: -28,
+        status: "done",
+        skillId: "git",
+      },
+      {
+        id: "page",
+        title: { en: "Build a responsive page", ar: "بناء صفحة متجاوبة" },
+        description: {
+          en: "Build a page that works well on both phones and computers.",
+          ar: "ابنِ صفحة تعمل جيدًا على الهواتف وأجهزة الحاسوب.",
+        },
+        dueInDays: -10,
+        status: "waiting_review",
+        skillId: "css",
+      },
+      {
+        id: "form",
+        title: { en: "Add a form with validation", ar: "إضافة نموذج مع التحقق من المدخلات" },
+        description: {
+          en: "Build a contact form that explains each mistake clearly.",
+          ar: "ابنِ نموذج تواصل يوضّح كل خطأ بعبارة مفهومة.",
+        },
+        dueInDays: -3,
+        status: "in_progress",
+        skillId: "typescript",
+      },
+      {
+        id: "accessibility",
+        title: { en: "Check accessibility", ar: "فحص سهولة الوصول" },
+        description: {
+          en: "Make sure every part of your page can be used with a keyboard.",
+          ar: "تأكد من إمكانية استخدام كل جزء في صفحتك بلوحة المفاتيح.",
+        },
+        dueInDays: 4,
+        status: "in_progress",
+        skillId: "accessibility",
+        returned: {
+          comment: {
+            en: "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.",
+            ar: "بداية جيدة. ما زال فتح القائمة بلوحة المفاتيح غير ممكن. أصلح ذلك ثم أرسل العمل مرة أخرى.",
+          },
+          inDays: -1,
+        },
+      },
+      {
+        id: "api",
+        title: { en: "Show data from an API", ar: "عرض بيانات من واجهة برمجية" },
+        description: {
+          en: "Fetch a list and handle the loading, empty and error states.",
+          ar: "اجلب قائمة وتعامل مع حالات التحميل والقائمة الفارغة والخطأ.",
+        },
+        dueInDays: 14,
+        status: "todo",
+        skillId: "typescript",
+      },
+      {
+        id: "testing",
+        title: { en: "Write your first tests", ar: "كتابة اختباراتك الأولى" },
+        description: {
+          en: "Test the main things a visitor does on your pages.",
+          ar: "اختبر أهم ما يفعله الزائر في صفحاتك.",
+        },
+        dueInDays: 24,
+        status: "todo",
+      },
+      {
+        id: "project",
+        title: { en: "Present your final project", ar: "عرض مشروعك النهائي" },
+        description: {
+          en: "Show your work to the team and explain the choices you made.",
+          ar: "اعرض عملك على الفريق واشرح القرارات التي اتخذتها.",
+        },
+        dueInDays: 35,
+        status: "todo",
+      },
+    ],
+  },
+  skills: [
+    {
+      id: "git",
+      name: { en: "Git", ar: "نظام Git" },
+      requiredLevel: 3,
+      mentorRating: 3,
+      selfRating: 4,
+    },
+    {
+      id: "css",
+      name: { en: "HTML and CSS", ar: "لغتا HTML وCSS" },
+      requiredLevel: 4,
+      mentorRating: 3,
+      selfRating: 3,
+    },
+    {
+      id: "typescript",
+      name: { en: "TypeScript", ar: "لغة TypeScript" },
+      requiredLevel: 3,
+      mentorRating: 2,
+      selfRating: 3,
+    },
+    {
+      id: "accessibility",
+      name: { en: "Accessibility", ar: "سهولة الوصول" },
+      requiredLevel: 4,
+      mentorRating: 2,
+      selfRating: 3,
+    },
+    {
+      id: "communication",
+      name: { en: "Team communication", ar: "التواصل مع الفريق" },
+      requiredLevel: 3,
+      mentorRating: 4,
+      selfRating: 3,
+    },
+  ],
+  nextCheckInDays: 2,
+  feedback: [
+    {
+      comment: {
+        en: "Your commit messages are clear and easy to follow.",
+        ar: "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها.",
+      },
+      inDays: -27,
+      stepId: "git",
+    },
+    {
+      comment: {
+        en: "You ask good questions in our meetings. Keep it up.",
+        ar: "تطرح أسئلة جيدة في لقاءاتنا. استمر على ذلك.",
+      },
+      inDays: -6,
+    },
+  ],
+  tracks: [
+    {
+      id: "design",
+      name: { en: "Interface design basics", ar: "أساسيات تصميم الواجهات" },
+      goal: {
+        en: "Design a simple screen before building it.",
+        ar: "أن أصمم شاشة بسيطة قبل برمجتها.",
+      },
+      isPublic: true,
+      steps: [
+        {
+          id: "color",
+          title: { en: "Learn about color and contrast", ar: "التعرّف على الألوان والتباين" },
+          done: true,
+          skillId: "accessibility",
+        },
+        {
+          id: "layout",
+          title: { en: "Study page layout", ar: "دراسة تخطيط الصفحات" },
+          done: true,
+          link: "https://example.com/layout",
+        },
+        {
+          id: "sketch",
+          title: { en: "Sketch three screens", ar: "رسم ثلاث شاشات أولية" },
+          done: false,
+          notes: {
+            en: "Start with the phone size.",
+            ar: "ابدأ بمقاس الهاتف.",
+          },
+          targetInDays: 7,
+        },
+        {
+          id: "review",
+          title: { en: "Ask a colleague for an opinion", ar: "طلب رأي أحد الزملاء" },
+          done: false,
+        },
+      ],
+    },
+    {
+      id: "speaking",
+      name: { en: "Speaking with confidence", ar: "التحدث بثقة" },
+      goal: {
+        en: "Present my work without reading from notes.",
+        ar: "أن أعرض عملي دون القراءة من الأوراق.",
+      },
+      isPublic: false,
+      steps: [
+        {
+          id: "outline",
+          title: { en: "Write a short talk outline", ar: "كتابة مخطط لحديث قصير" },
+          done: true,
+          skillId: "communication",
+        },
+        {
+          id: "practice",
+          title: { en: "Practice and record myself", ar: "التدرّب وتسجيل حديثي" },
+          done: false,
+          targetInDays: 10,
+          skillId: "communication",
+        },
+        {
+          id: "present",
+          title: { en: "Give a five-minute talk", ar: "تقديم حديث مدته خمس دقائق" },
+          done: false,
+          targetInDays: 30,
+        },
+      ],
+    },
+    {
+      id: "terminal",
+      name: { en: "Command line basics", ar: "أساسيات سطر الأوامر" },
+      goal: {
+        en: "Do my daily tasks from the command line.",
+        ar: "أن أنجز مهامي اليومية من سطر الأوامر.",
+      },
+      isPublic: true,
+      steps: [
+        {
+          id: "files",
+          title: { en: "Move around files and folders", ar: "التنقل بين الملفات والمجلدات" },
+          done: true,
+          link: "https://example.com/terminal",
+        },
+        {
+          id: "search",
+          title: { en: "Search inside files", ar: "البحث داخل الملفات" },
+          done: true,
+        },
+        {
+          id: "scripts",
+          title: { en: "Run project scripts", ar: "تشغيل أوامر المشروع" },
+          done: true,
+        },
+      ],
+    },
+  ],
+};
