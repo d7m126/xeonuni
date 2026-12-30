@@ -1,5 +1,7 @@
 import { ClipboardCheck, Route, Settings2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 
 const roles = [
   { key: "trainee", Icon: Route },
@@ -18,6 +20,9 @@ export default function HomePage() {
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
         {t("intro")}
       </p>
+      <Button asChild className="mt-6">
+        <Link href="/dashboard">{t("dashboardLink")}</Link>
+      </Button>
 
       <h2 className="mt-12 text-xl font-semibold">{t("rolesTitle")}</h2>
       <ul className="mt-4 grid gap-4 sm:grid-cols-3">

@@ -24,7 +24,8 @@
         "name": "Admin",
         "description": "Set up roles, skills and learning paths, and assign mentors."
       }
-    }
+    },
+    "dashboardLink": "Go to my dashboard"
   },
   "notFound": {
     "title": "Page not found",
@@ -35,5 +36,74 @@
     "title": "Something went wrong",
     "description": "The page could not be shown. Please try again.",
     "retry": "Try again"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "companyPath": "Company path",
+    "weeks": "{count, plural, one {{number} week} other {{number} weeks}}",
+    "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done"
+  },
+  "learningPath": {
+    "empty": "No steps yet.",
+    "current": "Current step",
+    "overdue": "Overdue",
+    "returned": "Returned",
+    "due": "Due date",
+    "statusLabel": "Status",
+    "skill": "Skill",
+    "mentorComment": "Mentor's comment",
+    "status": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "waiting_review": "Waiting for review",
+      "done": "Done"
+    }
+  },
+  "nextStep": {
+    "title": "Next step",
+    "today": "Due today",
+    "late": "{count, plural, one {{number} day late} other {{number} days late}}",
+    "dueIn": "{count, plural, one {Due in {number} day} other {Due in {number} days}}",
+    "dueDate": "Due date: {date}",
+    "allDone": "You have finished all the steps.",
+    "waiting": "Nothing to do on the path right now. Your work is waiting for review.",
+    "returned": "Your mentor returned “{title}”. It needs your changes.",
+    "returnedCurrent": "Your mentor returned this step. It needs your changes."
+  },
+  "checkIn": {
+    "title": "Next check-in",
+    "today": "Today",
+    "in": "{count, plural, one {In {number} day} other {In {number} days}}",
+    "late": "{count, plural, one {{number} day late} other {{number} days late}}",
+    "none": "No check-in is planned."
+  },
+  "feedback": {
+    "title": "Latest feedback",
+    "onStep": "On the step: {title}",
+    "none": "No feedback yet."
+  },
+  "skillGaps": {
+    "title": "Skill gaps",
+    "requiredLevel": "Required level",
+    "mentorRating": "Mentor's rating",
+    "selfRating": "Your rating",
+    "level": "{value} of {max}",
+    "none": "No skill gaps right now."
+  },
+  "tracks": {
+    "title": "My self-learning tracks",
+    "intro": "These are your own. They are separate from the company path and never count for or against it.",
+    "next": "Next: {title}",
+    "target": "Target date: {date}",
+    "allDone": "All steps done",
+    "none": "You have no self-learning tracks yet.",
+    "public": {
+      "label": "Public",
+      "who": "Your mentor and the admin can see this"
+    },
+    "private": {
+      "label": "Private",
+      "who": "Only you can see this"
+    }
   }
 }

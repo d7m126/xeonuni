@@ -24,7 +24,8 @@
         "name": "المسؤول",
         "description": "جهّز الأدوار والمهارات ومسارات التعلّم، وعيّن المرشدين."
       }
-    }
+    },
+    "dashboardLink": "انتقل إلى لوحة متابعتي"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -35,5 +36,74 @@
     "title": "حدث خطأ ما",
     "description": "تعذّر عرض الصفحة. يُرجى المحاولة مرة أخرى.",
     "retry": "حاول مرة أخرى"
+  },
+  "dashboard": {
+    "title": "لوحة المتابعة",
+    "companyPath": "مسار الشركة",
+    "weeks": "المدة: {count, plural, one {أسبوع واحد} two {أسبوعان} few {{number} أسابيع} many {{number} أسبوعًا} other {{number} أسبوع}}",
+    "progress": "أنجزت {done} من أصل {count, plural, one {خطوة واحدة} two {خطوتين} few {{number} خطوات} many {{number} خطوة} other {{number} خطوة}}"
+  },
+  "learningPath": {
+    "empty": "لا توجد خطوات بعد.",
+    "current": "الخطوة الحالية",
+    "overdue": "متأخرة",
+    "returned": "مُعادة إليك",
+    "due": "تاريخ الاستحقاق",
+    "statusLabel": "الحالة",
+    "skill": "المهارة",
+    "mentorComment": "ملاحظة المرشد",
+    "status": {
+      "todo": "لم تبدأ",
+      "in_progress": "قيد التنفيذ",
+      "waiting_review": "بانتظار المراجعة",
+      "done": "مكتملة"
+    }
+  },
+  "nextStep": {
+    "title": "خطوتك التالية",
+    "today": "موعدها اليوم",
+    "late": "{count, plural, one {متأخرة يومًا واحدًا} two {متأخرة يومين} few {متأخرة {number} أيام} many {متأخرة {number} يومًا} other {متأخرة {number} يوم}}",
+    "dueIn": "{count, plural, one {موعدها بعد يوم واحد} two {موعدها بعد يومين} few {موعدها بعد {number} أيام} many {موعدها بعد {number} يومًا} other {موعدها بعد {number} يوم}}",
+    "dueDate": "تاريخ الاستحقاق: {date}",
+    "allDone": "أنهيت جميع الخطوات.",
+    "waiting": "ليس عليك شيء في المسار الآن. عملك بانتظار المراجعة.",
+    "returned": "أعاد إليك المرشد خطوة «{title}»، وهي تحتاج إلى تعديلاتك.",
+    "returnedCurrent": "أعاد إليك المرشد هذه الخطوة، وهي تحتاج إلى تعديلاتك."
+  },
+  "checkIn": {
+    "title": "المتابعة الأسبوعية القادمة",
+    "today": "اليوم",
+    "in": "{count, plural, one {بعد يوم واحد} two {بعد يومين} few {بعد {number} أيام} many {بعد {number} يومًا} other {بعد {number} يوم}}",
+    "late": "{count, plural, one {متأخرة يومًا واحدًا} two {متأخرة يومين} few {متأخرة {number} أيام} many {متأخرة {number} يومًا} other {متأخرة {number} يوم}}",
+    "none": "لا توجد متابعة أسبوعية قادمة."
+  },
+  "feedback": {
+    "title": "آخر الملاحظات",
+    "onStep": "عن خطوة: {title}",
+    "none": "لا توجد ملاحظات بعد."
+  },
+  "skillGaps": {
+    "title": "فجوات المهارات",
+    "requiredLevel": "المستوى المطلوب",
+    "mentorRating": "تقييم المرشد",
+    "selfRating": "تقييمك",
+    "level": "{value} من {max}",
+    "none": "لا توجد فجوات في المهارات حاليًا."
+  },
+  "tracks": {
+    "title": "مسارات تعلّمي الذاتي",
+    "intro": "أنت من ينشئ هذه المسارات، وهي منفصلة عن مسار الشركة ولا تُحسب لك أو عليك فيه.",
+    "next": "التالي: {title}",
+    "target": "الموعد المستهدف: {date}",
+    "allDone": "اكتملت جميع الخطوات",
+    "none": "ليست لديك مسارات تعلّم ذاتي بعد.",
+    "public": {
+      "label": "عام",
+      "who": "يمكن لمرشدك وللمسؤول رؤيته"
+    },
+    "private": {
+      "label": "خاص",
+      "who": "لا يراه أحد سواك"
+    }
   }
 }
