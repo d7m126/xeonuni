@@ -12,7 +12,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link
           href="/"
-          className="flex min-h-11 items-center gap-3 rounded-md text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="flex min-h-11 items-center gap-3 rounded-md text-lg font-semibold focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <Image src={brand.logoSrc} alt="" width={40} height={40} unoptimized />
           {t("name")}

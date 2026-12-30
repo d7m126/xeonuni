@@ -24,7 +24,8 @@
         "name": "Admin",
         "description": "Set up roles, skills and learning paths, and assign mentors."
       }
-    }
+    },
+    "dashboardLink": "Go to my dashboard"
   },
   "notFound": {
     "title": "Page not found",
@@ -35,5 +36,27 @@
     "title": "Something went wrong",
     "description": "The page could not be shown. Please try again.",
     "retry": "Try again"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "companyPath": "Company path",
+    "weeks": "{count, plural, one {{number} week} other {{number} weeks}}",
+    "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done"
+  },
+  "learningPath": {
+    "empty": "No steps yet.",
+    "current": "Current step",
+    "overdue": "Overdue",
+    "returned": "Returned",
+    "due": "Due date",
+    "statusLabel": "Status",
+    "skill": "Skill",
+    "mentorComment": "Mentor's comment",
+    "status": {
+      "todo": "To do",
+      "in_progress": "In progress",
+      "waiting_review": "Waiting for review",
+      "done": "Done"
+    }
   }
 }
