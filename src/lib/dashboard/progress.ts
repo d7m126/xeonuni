@@ -6,6 +6,11 @@ function isOpen(status: StepStatus) {
   return status === "todo" || status === "in_progress";
 }
 
+/** A step the mentor sent back that the trainee has not resubmitted yet. */
+export function isReturned(step: { status: StepStatus; returned?: unknown }) {
+  return step.returned !== undefined && isOpen(step.status);
+}
+
 export function isOverdue(step: { dueDate: DateString; status: StepStatus }, today: DateString) {
   // "YYYY-MM-DD" strings sort in date order.
   return isOpen(step.status) && step.dueDate < today;
@@ -30,4 +35,10 @@ export function getTrackProgress(steps: readonly { done: boolean }[]) {
 
 export function getNextTrackStep<T extends { done: boolean }>(steps: readonly T[]) {
   return steps.find((step) => !step.done);
+}
+
+/** Whole calendar days from one date to another: negative when the other date is earlier. */
+export function daysBetween(from: DateString, to: DateString) {
+  // Date-only strings are read as UTC, so every day is exactly this long.
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000;
 }

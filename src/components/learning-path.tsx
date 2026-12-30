@@ -3,6 +3,7 @@
 import { Check, Circle, Hourglass, PencilLine, TriangleAlert, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FocusEvent, useEffect, useId, useRef, useState } from "react";
+import { isReturned } from "@/lib/dashboard/progress";
 import type { PathStep, StepStatus } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ function StepFlags({ step, className }: { step: LineStep; className?: string }) 
           {t("overdue")}
         </span>
       )}
-      {step.returned && (
+      {isReturned(step) && (
         <span className="inline-flex items-center gap-1">
           <Undo2 aria-hidden className="size-3.5 rtl:-scale-x-100" />
           {t("returned")}
@@ -176,7 +177,7 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
                       step.isCurrent ? "font-bold" : "font-medium",
                     )}
                   >
-                    {step.title}
+                    <bdi>{step.title}</bdi>
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {t(`status.${step.status}`)}
@@ -200,14 +201,14 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
         className="rounded-lg border-2 border-primary bg-card p-5 text-card-foreground"
       >
         <h3 id={titleId} className="text-lg font-semibold">
-          {selected.title}
+          <bdi>{selected.title}</bdi>
         </h3>
         <StepFlags step={selected} className="mt-2 gap-3 empty:hidden" />
         <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
           {[
             { label: t("statusLabel"), value: t(`status.${selected.status}`) },
             { label: t("due"), value: selected.due },
-            ...(selected.skill ? [{ label: t("skill"), value: selected.skill }] : []),
+            ...(selected.skill ? [{ label: t("skill"), value: <bdi>{selected.skill}</bdi> }] : []),
           ].map(({ label, value }) => (
             <div key={label}>
               <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -215,14 +216,16 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
             </div>
           ))}
         </dl>
-        <p className="mt-4 max-w-2xl leading-relaxed">{selected.description}</p>
+        <p className="mt-4 max-w-2xl leading-relaxed">
+          <bdi>{selected.description}</bdi>
+        </p>
         {selected.returned && (
           <div className="mt-4 max-w-2xl rounded-md bg-muted p-4">
             <h4 className="font-semibold">{t("mentorComment")}</h4>
             <p className="text-sm text-muted-foreground">
               {selected.returned.date}
             </p>
-            <p className="mt-2 leading-relaxed">{selected.returned.comment}</p>
+            <p className="mt-2 leading-relaxed"><bdi>{selected.returned.comment}</bdi></p>
           </div>
         )}
       </div>

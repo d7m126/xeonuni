@@ -77,7 +77,7 @@ for (const { locale, dir, text, other } of languages) {
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       await expect(page).toHaveTitle(`${text.dashboard.title} | ${text.app.name}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(traineeName);
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(path.title);
+      await expect(page.getByRole("heading", { level: 2, name: path.title, exact: true })).toBeVisible();
 
       const t = createTranslator({ locale, messages: text as typeof en, namespace: "dashboard" });
       const main = page.getByRole("main");
