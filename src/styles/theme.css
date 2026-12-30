@@ -3,33 +3,33 @@
  * Each "-foreground" color is the text shown on top of the color it is named after.
  */
 :root {
-  --background: #f6f8f7;
-  --foreground: #14282b;
+  --background: #f2fafc;
+  --foreground: #0b2a33;
 
   --card: #ffffff;
-  --card-foreground: #14282b;
+  --card-foreground: #0b2a33;
 
-  --primary: #0f5c5c;
+  --primary: #0e7490;
   --primary-foreground: #ffffff;
 
-  --secondary: #e3eeec;
-  --secondary-foreground: #14403f;
+  --secondary: #d5f3f9;
+  --secondary-foreground: #155e75;
 
-  --muted: #edf2f0;
-  --muted-foreground: #4d6164;
+  --muted: #e6f5f8;
+  --muted-foreground: #42626c;
 
-  --accent: #f6c65b;
-  --accent-foreground: #3b2a00;
+  --accent: #67e8f9;
+  --accent-foreground: #083344;
 
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
 
   --popover: #ffffff;
-  --popover-foreground: #14282b;
+  --popover-foreground: #0b2a33;
 
-  --border: #d3dedb;
-  --input: #7d9290;
-  --ring: #0f5c5c;
+  --border: #c5e1e8;
+  --input: #5f8b97;
+  --ring: #0e7490;
 
   --radius: 0.75rem;
 }
