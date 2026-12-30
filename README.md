@@ -15,6 +15,21 @@ npm run dev
 
 Then open http://127.0.0.1:3000.
 
+## Start the database
+
+The app's data will live in PostgreSQL 16. The pages do not read from it yet.
+
+```bash
+cp .env.example .env    # the database's address; change it if yours differs
+docker compose up -d --wait    # only if you have no PostgreSQL of your own
+npm run db:migrate      # creates the tables
+npm run db:seed         # deletes what is in them and loads invented sample data
+```
+
+With your own PostgreSQL, create an empty database first and put its address in `.env`.
+
+Do not seed through an SSH tunnel: its `localhost` address looks local but deletes a remote database.
+
 ## Change how it looks and reads
 
 | To change | Edit |
