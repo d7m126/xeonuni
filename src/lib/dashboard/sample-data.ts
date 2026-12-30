@@ -23,39 +23,40 @@ type SampleStep = {
   notes?: Text;
   skillId?: string;
   returned?: { comment: Text; inDays: number };
+  hint?: { text: Text; authorName: Text };
 };
 
 type SampleFeedback = {
   comment: Text;
   inDays: number;
-  stepId?: string;
 };
 
 export type SamplePath = PathKindAndState & {
   id: string;
   title: Text;
   goal?: Text;
-  weeks?: number;
+  startsInDays?: number;
   steps: SampleStep[];
 };
+
+const mentorName: Text = { en: "Khalid Nasser", ar: "خالد ناصر" };
 
 export const sampleData: {
   traineeName: Text;
   mentorName: Text;
   path: SamplePath;
   skills: SampleSkill[];
-  nextCheckInDays: number;
   feedback: SampleFeedback[];
   tracks: SamplePath[];
 } = {
   traineeName: { en: "Omar Salem", ar: "عمر سالم" },
-  mentorName: { en: "Khalid Nasser", ar: "خالد ناصر" },
+  mentorName,
   path: {
     id: "company",
     kind: "company",
     state: "official",
     title: { en: "Junior web developer", ar: "مطوّر ويب مبتدئ" },
-    weeks: 12,
+    startsInDays: -56,
     // In due date order.
     steps: [
       {
@@ -100,6 +101,13 @@ export const sampleData: {
         dueInDays: -3,
         status: "in_progress",
         skillId: "typescript",
+        hint: {
+          text: {
+            en: "Start with the required fields, then show each mistake next to its field.",
+            ar: "ابدأ بالحقول المطلوبة، ثم أظهر كل خطأ بجانب حقله.",
+          },
+          authorName: mentorName,
+        },
       },
       {
         id: "accessibility",
@@ -158,38 +166,37 @@ export const sampleData: {
       name: { en: "Git", ar: "نظام Git" },
       requiredLevel: 3,
       mentorRating: 3,
-      selfRating: 4,
+      selfRating: 3,
     },
     {
       id: "css",
       name: { en: "HTML and CSS", ar: "لغتا HTML وCSS" },
-      requiredLevel: 4,
-      mentorRating: 3,
-      selfRating: 3,
+      requiredLevel: 3,
+      mentorRating: 2,
+      selfRating: 2,
     },
     {
       id: "typescript",
       name: { en: "TypeScript", ar: "لغة TypeScript" },
-      requiredLevel: 3,
-      mentorRating: 2,
-      selfRating: 3,
+      requiredLevel: 2,
+      mentorRating: 1,
+      selfRating: 2,
     },
     {
       id: "accessibility",
       name: { en: "Accessibility", ar: "سهولة الوصول" },
-      requiredLevel: 4,
-      mentorRating: 2,
-      selfRating: 3,
+      requiredLevel: 3,
+      mentorRating: 1,
+      selfRating: 2,
     },
     {
       id: "communication",
       name: { en: "Team communication", ar: "التواصل مع الفريق" },
-      requiredLevel: 3,
-      mentorRating: 4,
-      selfRating: 3,
+      requiredLevel: 2,
+      mentorRating: 3,
+      selfRating: 2,
     },
   ],
-  nextCheckInDays: 2,
   feedback: [
     {
       comment: {
@@ -197,7 +204,6 @@ export const sampleData: {
         ar: "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها.",
       },
       inDays: -27,
-      stepId: "git",
     },
     {
       comment: {
@@ -217,6 +223,7 @@ export const sampleData: {
         en: "Design a simple screen before building it.",
         ar: "أن أصمم شاشة بسيطة قبل برمجتها.",
       },
+      startsInDays: -14,
       steps: [
         {
           id: "color",

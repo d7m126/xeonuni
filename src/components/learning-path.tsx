@@ -76,15 +76,15 @@ export function LearningPath({
   steps,
   labelledBy,
   official,
-  openFallback,
+  start,
   headingLevel,
 }: {
   steps: LineStep[];
   labelledBy: string;
   /** An unofficial path has target dates, not due dates. */
   official: boolean;
-  /** Whether to open a step from the start even when none is current. */
-  openFallback: boolean;
+  /** The path's start date, shown above the first step. */
+  start?: string;
   /** The heading level of the details panel. */
   headingLevel: 2 | 3;
 }) {
@@ -97,9 +97,7 @@ export function LearningPath({
     steps.find((step) => step.isCurrent) ??
     steps.find((step) => step.status !== "done") ??
     steps.at(-1);
-  const [selectedId, setSelectedId] = useState(
-    openFallback ? initial?.id : steps.find((step) => step.isCurrent)?.id,
-  );
+  const [selectedId, setSelectedId] = useState<string>();
   const selected = steps.find((step) => step.id === selectedId);
   const link = selected?.link?.trim();
   const dueLabel = t(official ? "due" : "target");
@@ -159,7 +157,7 @@ export function LearningPath({
           selected && overflows && "mb-2",
         )}
       >
-        <ol aria-labelledby={labelledBy} className="flex">
+        <ol aria-labelledby={labelledBy} className="grid auto-cols-[minmax(7.5rem,1fr)] grid-flow-col">
           {steps.map((step, index) => {
             const { Icon, marker } = statusStyles[step.status];
             const isSelected = step.id === selected?.id;
@@ -173,8 +171,25 @@ export function LearningPath({
               },
             ];
 
+            // The end date is the last step's due or target date.
+            const dates = [
+              index === 0 && { label: t("start"), date: start },
+              index === steps.length - 1 && { label: t("end"), date: step.due },
+            ].flatMap((item) => (item && item.date ? [item] : []));
+
             return (
-              <li key={step.id} className="relative flex min-w-30 shrink-0 grow basis-0">
+              // Two shared rows: the dates, then the steps, so every step starts at the same height.
+              <li key={step.id} className="relative row-span-2 grid grid-rows-subgrid">
+                {dates.length > 0 && (
+                  <p className="row-start-1 flex flex-wrap items-end justify-center gap-x-4 self-end pb-2 text-center text-sm">
+                    {dates.map(({ label, date }) => (
+                      <span key={label}>
+                        <span className="block text-muted-foreground">{label}</span>
+                        <span className="block font-semibold">{date}</span>
+                      </span>
+                    ))}
+                  </p>
+                )}
                 {halves.map(
                   (half) =>
                     half && (
@@ -183,7 +198,7 @@ export function LearningPath({
                         key={half.side}
                         aria-hidden
                         className={cn(
-                          "pointer-events-none absolute top-9.5 z-10 w-1/2 -translate-y-1/2",
+                          "pointer-events-none absolute top-9.5 z-10 row-start-2 w-1/2 -translate-y-1/2",
                           half.side,
                           half.done ? "h-1.5 bg-primary" : "h-0.5 bg-input",
                         )}
@@ -199,7 +214,7 @@ export function LearningPath({
                   onClick={() => setSelectedId(isSelected ? undefined : step.id)}
                   onFocus={revealFocused}
                   className={cn(
-                    "flex min-h-11 w-full cursor-pointer flex-col items-center gap-1 border-2 px-1.5 pt-2 pb-3 text-center transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-6",
+                    "row-start-2 flex min-h-11 w-full cursor-pointer flex-col items-center gap-1 border-2 px-1.5 pt-2 pb-3 text-center transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-6",
                     joined ? "rounded-t-lg border-b-0" : "rounded-lg",
                     isSelected
                       ? "border-primary bg-card forced-colors:border-[Highlight]"
@@ -225,20 +240,16 @@ export function LearningPath({
                   >
                     <bdi>{step.title}</bdi>
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {t(`status.${step.status}`)}
-                  </span>
+                  <span className="sr-only">{t(`status.${step.status}`)}</span>
                   {step.due && (
-                    <span className="text-xs text-muted-foreground">
-                      <span className="sr-only">{dueLabel} </span>
-                      {step.due}
+                    <span className="sr-only">
+                      {dueLabel} {step.due}
                     </span>
                   )}
                   <StepFlags
-                    current={step.isCurrent}
                     overdue={step.isOverdue}
                     returned={isReturned(step)}
-                    className="flex-col"
+                    className="flex-col empty:hidden"
                   />
                 </button>
               </li>

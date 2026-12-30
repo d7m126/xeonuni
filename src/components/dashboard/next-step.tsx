@@ -5,6 +5,7 @@ import { Section } from "@/components/dashboard/section";
 import { daysBetween, isReturned } from "@/lib/dashboard/progress";
 import type { DateString, PathStep } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** What the trainee should do now. The path above has the step's full details. */
 export function NextStep({
@@ -33,21 +34,16 @@ export function NextStep({
         <>
           <p className="mt-2 text-2xl leading-snug font-bold"><bdi>{current.title}</bdi></p>
           {current.dueDate && official && (
-            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-              {current.isOverdue && (
-                <span className="inline-flex items-center gap-1 font-semibold text-destructive">
-                  <TriangleAlert aria-hidden className="size-4" />
-                  {tPath("overdue")}
-                </span>
-              )}
-              <span className="font-semibold">
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold">
+              <span
+                className={cn("inline-flex items-center gap-1", current.isOverdue && "text-destructive")}
+              >
+                {current.isOverdue && <TriangleAlert aria-hidden className="size-4" />}
                 {days === 0
                   ? t("today")
                   : t(days < 0 ? "late" : "dueIn", { count, number: formatNumber(count, locale) })}
               </span>
-              <span className="text-muted-foreground">
-                {t("dueDate", { date: formatDate(current.dueDate, locale) })}
-              </span>
+              <span>{t("dueDate", { date: formatDate(current.dueDate, locale) })}</span>
             </p>
           )}
           {current.dueDate && !official && (

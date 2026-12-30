@@ -47,7 +47,6 @@ for (const { locale, dir, text, other } of languages) {
       const { tracks } = await load();
       await open(page, locale);
       const section = list(page);
-      await expect(section.getByText(text.tracks.intro, { exact: true })).toBeVisible();
       const rows = section.getByRole("listitem");
       await expect(rows).toHaveCount(4);
       await expect(section.getByRole("link")).toHaveCount(4);
@@ -62,7 +61,7 @@ for (const { locale, dir, text, other } of languages) {
         const { done, total } = track.progress;
         const current = track.steps.find((step) => step.isCurrent);
         if (!current) allDone++;
-        // Exactly these lines, so nothing else (goal, who can see it, steps) is on the card.
+        // Exactly these lines, so nothing else (intro, goal, who can see it, steps) is on the card.
         expect((await row.innerText()).split("\n").map((line) => line.trim()).filter(Boolean)).toEqual([
           track.title,
           text.pathBlock.state[track.state].label,
@@ -209,13 +208,16 @@ for (const { locale, dir, text, other } of languages) {
 
         const current = track.steps.find((step) => step.isCurrent);
         const panel = page.locator('main [role="region"]');
-        await expect(panel).toHaveCount(current ? 1 : 0);
-        if (current) await expect(panel).toHaveAccessibleName(current.title);
-        const levels = await headingLevels(page);
-        expect(levels).toEqual(current ? [1, 2] : [1]);
+        await expect(panel).toHaveCount(0);
+        expect(await headingLevels(page)).toEqual([1]);
+        if (current) {
+          await page.locator("main ol button[aria-current]").click();
+          await expect(panel).toHaveAccessibleName(current.title);
+          expect(await headingLevels(page)).toEqual([1, 2]);
+        }
 
         const state = text.pathBlock.state[track.state];
-        const who = track.state === "official" ? text.pathBlock.approvedTrack : state.who;
+        const who = "who" in state ? state.who : text.pathBlock.approvedTrack;
         await expect(page.getByText(state.label, { exact: true })).toBeVisible();
         await expect(page.getByText(who, { exact: true })).toBeVisible();
         await expectTranslated(page);

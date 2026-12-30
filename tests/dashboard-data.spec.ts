@@ -46,10 +46,10 @@ test("current step is the first one still to work on", () => {
 test("skill gaps keep only skills below the required level, largest first", () => {
   const skill = (id: string, requiredLevel: SkillLevel, mentorRating: SkillLevel) =>
     Object.freeze({ id, requiredLevel, mentorRating });
-  const skills = [skill("small", 3, 2), skill("equal", 3, 3), skill("large", 5, 1), skill("above", 2, 4), skill("middle", 4, 2)];
+  const skills = [skill("small", 3, 2), skill("equal", 3, 3), skill("large", 3, 1), skill("above", 1, 3), skill("middle", 2, 1)];
   const before = [...skills];
 
-  expect(getSkillGaps(skills).map((s) => s.id)).toEqual(["large", "middle", "small"]);
+  expect(getSkillGaps(skills).map((s) => s.id)).toEqual(["large", "small", "middle"]);
   expect(skills).toEqual(before);
   expect(getSkillGaps([])).toEqual([]);
 });
@@ -91,12 +91,11 @@ function texts(data: TraineeDashboard) {
     ...[data.path, ...data.tracks].flatMap((p) => [
       p.title,
       p.goal,
-      ...p.steps.flatMap((s) => [s.title, s.description, s.notes, s.skill, s.returned?.comment]),
+      ...p.steps.flatMap((s) => [s.title, s.description, s.notes, s.skill, s.returned?.comment, s.hint?.text, s.hint?.authorName]),
     ]),
     ...data.skillGaps.map((s) => s.name),
     data.latestFeedback?.comment,
     data.latestFeedback?.mentorName,
-    data.latestFeedback?.stepTitle,
   ].filter((text) => text !== undefined);
 }
 
@@ -127,7 +126,6 @@ for (const locale of ["en", "ar"] as const) {
       expect(data.latestFeedback).toEqual({
         ...returned.returned,
         mentorName: data.mentorName,
-        stepTitle: returned.title,
       });
       expect(data.latestFeedback?.date).toBe("2027-03-14");
 
@@ -143,6 +141,25 @@ for (const locale of ["en", "ar"] as const) {
         expect(path.steps.filter((s) => s.isCurrent).map((s) => s.id)).toEqual(current ? [current.id] : []);
         expect(new Set(path.steps.map((s) => s.id)).size).toBe(path.steps.length);
       }
+    });
+
+    test("levels are within 1 to 3, only the current step has a hint and two paths have a start date", async () => {
+      const data = await load();
+      for (const skill of sampleData.skills) {
+        for (const level of [skill.requiredLevel, skill.mentorRating, skill.selfRating]) {
+          expect([1, 2, 3], skill.id).toContain(level);
+        }
+      }
+      expect(data.path.steps.filter((s) => s.hint).map((s) => [s.id, s.isCurrent])).toEqual([["form", true]]);
+      expect(data.path.steps.find((s) => s.hint)!.hint!.authorName).toBe(data.mentorName);
+      expect([data.path, ...data.tracks].map((p) => [p.id, p.startDate])).toEqual([
+        ["company", "2027-01-18"],
+        ["design", "2027-03-01"],
+        ["speaking", undefined],
+        ["terminal", undefined],
+        ["testing-habits", undefined],
+      ]);
+      expect(data).not.toHaveProperty("nextCheckIn");
     });
 
     test("only an official path has overdue steps, even when every date is past", async () => {
@@ -184,7 +201,6 @@ for (const locale of ["en", "ar"] as const) {
                   comment: comment[locale],
                   date: "2027-03-15",
                   mentorName: before.mentorName,
-                  stepTitle: step.title[locale],
                 }
               : before.latestFeedback,
           );

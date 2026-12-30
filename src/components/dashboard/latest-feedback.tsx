@@ -1,35 +1,40 @@
-import { useLocale, useTranslations } from "next-intl";
-import { isolated } from "@/components/dashboard/isolated";
+import { useTranslations } from "next-intl";
 import { Section } from "@/components/dashboard/section";
-import type { Feedback } from "@/lib/dashboard/types";
-import { formatDate } from "@/lib/format";
+import type { Feedback, PathStep } from "@/lib/dashboard/types";
 
-export function LatestFeedback({ feedback }: { feedback?: Feedback }) {
+function Quote({ text, name }: { text: string; name: string }) {
+  return (
+    <figure className="mt-3 border-s-4 border-primary ps-4">
+      <blockquote className="text-lg leading-relaxed">
+        <p className="whitespace-pre-line">
+          <bdi>{text}</bdi>
+        </p>
+      </blockquote>
+      <figcaption className="mt-2 text-sm font-semibold">
+        <bdi>{name}</bdi>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The latest feedback and, below it, the hint on the current step when it has one. */
+export function LatestFeedback({ feedback, hint }: { feedback?: Feedback; hint?: PathStep["hint"] }) {
   const t = useTranslations("feedback");
-  const locale = useLocale();
 
   return (
-    <Section title={t("title")}>
-      {feedback ? (
-        <figure className="mt-3 border-s-4 border-primary ps-4">
-          <blockquote className="text-lg leading-relaxed">
-            <p className="whitespace-pre-line">
-              <bdi>{feedback.comment}</bdi>
-            </p>
-          </blockquote>
-          <figcaption className="mt-2 text-sm text-muted-foreground">
-            <p className="font-semibold text-foreground">
-              <bdi>{feedback.mentorName}</bdi>
-            </p>
-            <p>{formatDate(feedback.date, locale)}</p>
-            {feedback.stepTitle && (
-              <p>{t.rich("onStep", { title: isolated(feedback.stepTitle) })}</p>
-            )}
-          </figcaption>
-        </figure>
-      ) : (
-        <p className="mt-2 text-muted-foreground">{t("none")}</p>
+    <div className="min-w-0 space-y-8">
+      <Section title={t("title")}>
+        {feedback ? (
+          <Quote text={feedback.comment} name={feedback.mentorName} />
+        ) : (
+          <p className="mt-2 text-muted-foreground">{t("none")}</p>
+        )}
+      </Section>
+      {hint && (
+        <Section title={t("hintTitle")}>
+          <Quote text={hint.text} name={hint.authorName} />
+        </Section>
       )}
-    </Section>
+    </div>
   );
 }

@@ -39,7 +39,6 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "weeks": "{count, plural, one {{number} week} other {{number} weeks}}",
     "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done"
   },
   "pathBlock": {
@@ -62,8 +61,7 @@
         "who": "Your mentor and the admin can see it. It is not official until one of them approves it."
       },
       "official": {
-        "label": "Official",
-        "who": "Your mentor and the admin can see it."
+        "label": "Official"
       }
     },
     "sharedPlanState": {
@@ -83,7 +81,7 @@
     "current": "Current step",
     "overdue": "Overdue",
     "returned": "Returned",
-    "due": "Due date",
+    "due": "Deadline",
     "statusLabel": "Status",
     "skill": "Skill",
     "mentorComment": "Mentor's comment",
@@ -97,43 +95,34 @@
     "notes": "Notes",
     "link": "Open the step's link (opens in a new tab)",
     "overdueStep": "Overdue step",
-    "returnedStep": "Returned step"
+    "returnedStep": "Returned step",
+    "start": "Start",
+    "end": "End"
   },
   "nextStep": {
-    "title": "Next step",
+    "title": "What to do now",
     "today": "Due today",
     "late": "{count, plural, one {{number} day late} other {{number} days late}}",
     "dueIn": "{count, plural, one {Due in {number} day} other {Due in {number} days}}",
-    "dueDate": "Due date: {date}",
+    "dueDate": "Deadline: {date}",
     "allDone": "You have finished all the steps.",
     "waiting": "Nothing to do on the path right now. Your work is waiting for review.",
     "returned": "Your mentor returned “{title}”. It needs your changes.",
     "returnedCurrent": "Your mentor returned this step. It needs your changes.",
     "targetDate": "Target date: {date}"
   },
-  "checkIn": {
-    "title": "Next check-in",
-    "today": "Today",
-    "in": "{count, plural, one {In {number} day} other {In {number} days}}",
-    "late": "{count, plural, one {{number} day late} other {{number} days late}}",
-    "none": "No check-in is planned."
-  },
   "feedback": {
     "title": "Latest feedback",
-    "onStep": "On the step: {title}",
-    "none": "No feedback yet."
+    "none": "No feedback yet.",
+    "hintTitle": "Hint for this step"
   },
   "skillGaps": {
-    "title": "Skill gaps",
-    "requiredLevel": "Required level",
-    "mentorRating": "Mentor's rating",
-    "selfRating": "Your rating",
-    "level": "{value} of {max}",
-    "none": "No skill gaps right now."
+    "title": "Skills to improve",
+    "level": "Level {level}, needs {required}",
+    "none": "No skills to improve right now."
   },
   "tracks": {
     "title": "My self-learning tracks",
-    "intro": "You create these yourself. Their progress is shown separately from the company path.",
     "next": "Next: {title}",
     "allDone": "All steps done",
     "none": "You have no self-learning tracks yet.",

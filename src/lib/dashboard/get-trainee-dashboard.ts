@@ -31,7 +31,7 @@ function skillName(id: string | undefined, locale: Locale) {
 }
 
 function toPathView(
-  { id, title, goal, weeks, steps, ...kindAndState }: SamplePath,
+  { id, title, goal, startsInDays, steps, ...kindAndState }: SamplePath,
   locale: Locale,
   today: DateString,
 ): PathView {
@@ -41,8 +41,8 @@ function toPathView(
     id,
     title: title[locale],
     goal: goal?.[locale],
-    weeks,
-    steps: steps.map(({ dueInDays, skillId, returned, ...step }) => {
+    startDate: startsInDays === undefined ? undefined : addDays(today, startsInDays),
+    steps: steps.map(({ dueInDays, skillId, returned, hint, ...step }) => {
       const dueDate = dueInDays === undefined ? undefined : addDays(today, dueInDays);
       return {
         id: step.id,
@@ -57,6 +57,7 @@ function toPathView(
           comment: returned.comment[locale],
           date: addDays(today, returned.inDays),
         },
+        hint: hint && { text: hint.text[locale], authorName: hint.authorName[locale] },
         isOverdue: isOverdue({ dueDate, status: step.status }, today, kindAndState.state),
         isCurrent: step.id === currentStep?.id,
       };
@@ -67,7 +68,7 @@ function toPathView(
 
 /** The only way pages get dashboard data. It serves the sample data until the database exists. */
 export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashboard> {
-  const { traineeName, mentorName, path, skills, nextCheckInDays, feedback, tracks } = sampleData;
+  const { traineeName, mentorName, path, skills, feedback, tracks } = sampleData;
   const today = getToday();
 
   const companyPath = toPathView(path, locale, today);
@@ -76,16 +77,15 @@ export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashbo
 
   // Comments on returned steps are mentor feedback too.
   const comments: Feedback[] = [
-    ...feedback.map(({ comment, inDays, stepId }) => ({
+    ...feedback.map(({ comment, inDays }) => ({
       comment: comment[locale],
       date: addDays(today, inDays),
       mentorName: mentorName[locale],
-      stepTitle: companyPath.steps.find((step) => step.id === stepId)?.title,
     })),
     ...officialPaths
       .flatMap((official) => official.steps)
-      .flatMap(({ title, returned }) =>
-        returned ? [{ ...returned, mentorName: mentorName[locale], stepTitle: title }] : [],
+      .flatMap(({ returned }) =>
+        returned ? [{ ...returned, mentorName: mentorName[locale] }] : [],
       ),
   ];
 
@@ -95,7 +95,6 @@ export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashbo
     mentorName: mentorName[locale],
     path: companyPath,
     skillGaps: getSkillGaps(skills).map((skill) => ({ ...skill, name: skill.name[locale] })),
-    nextCheckIn: addDays(today, nextCheckInDays),
     latestFeedback: comments.sort((a, b) => b.date.localeCompare(a.date))[0],
     tracks: trackViews,
   };

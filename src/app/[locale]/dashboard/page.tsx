@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import { LatestFeedback } from "@/components/dashboard/latest-feedback";
-import { NextCheckIn } from "@/components/dashboard/next-check-in";
 import { NextStep } from "@/components/dashboard/next-step";
 import { SkillGaps } from "@/components/dashboard/skill-gaps";
 import { Tracks } from "@/components/dashboard/tracks";
@@ -18,7 +17,7 @@ export default async function DashboardPage() {
   // "Today" decides what is overdue, so the page is rendered for each request.
   await connection();
   const locale = await getLocale();
-  const { today, traineeName, path, skillGaps, nextCheckIn, latestFeedback, tracks } =
+  const { today, traineeName, path, skillGaps, latestFeedback, tracks } =
     await getTraineeDashboard(locale);
   return (
     <>
@@ -30,19 +29,21 @@ export default async function DashboardPage() {
         <PathBlock path={path} headingLevel={2} />
       </div>
 
-      <div className="mt-12 grid gap-x-10 gap-y-10 wrap-anywhere lg:grid-cols-3">
+      <div className="mt-12 grid gap-10 wrap-anywhere">
         <NextStep
           steps={path.steps}
           today={today}
           official={path.state === "official"}
-          className="rounded-lg bg-secondary p-5 text-foreground lg:col-span-2"
+          className="rounded-lg bg-secondary p-5 text-foreground"
         />
-        <NextCheckIn date={nextCheckIn} today={today} className="lg:py-5" />
-        <div className="grid gap-10 border-t pt-8 md:grid-cols-2 lg:col-span-3">
-          <LatestFeedback feedback={latestFeedback} />
+        <div className="grid gap-10 border-t pt-8 md:grid-cols-2">
+          <LatestFeedback
+            feedback={latestFeedback}
+            hint={path.steps.find((step) => step.isCurrent)?.hint}
+          />
           <SkillGaps skills={skillGaps} />
         </div>
-        <Tracks tracks={tracks} className="border-t pt-8 lg:col-span-3" />
+        <Tracks tracks={tracks} className="border-t pt-8" />
       </div>
     </>
   );

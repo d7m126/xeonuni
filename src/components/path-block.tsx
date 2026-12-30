@@ -62,10 +62,9 @@ export function NextLine({ path }: { path: PathView }) {
   );
 }
 
-/** One learning path: what it is, its state, who can see it and its line of steps. */
+/** One learning path: what it is, its progress and its line of steps. */
 export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel: 1 | 2 }) {
   const t = useTranslations("pathBlock");
-  const tDashboard = useTranslations("dashboard");
   const progressText = useProgressText();
   const locale = useLocale();
   const titleId = useId();
@@ -99,23 +98,21 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
           <bdi>{path.goal}</bdi>
         </p>
       )}
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StateBadge path={path} />
-        <span className="text-sm text-muted-foreground">
-          {isTrack && path.state === "official"
-            ? t("approvedTrack")
-            : t(`${stateKey(path)}.who`)}
-        </span>
-      </p>
-      {(path.weeks !== undefined || total > 0) && (
-        <ul className="mt-2 flex flex-wrap gap-x-6 text-muted-foreground">
-          {path.weeks !== undefined && (
-            <li>
-              {tDashboard("weeks", { count: path.weeks, number: formatNumber(path.weeks, locale) })}
-            </li>
-          )}
-          {total > 0 && <li>{progressText(path.progress)}</li>}
-        </ul>
+      {/* A company path is always official, so it needs no state or audience. */}
+      {path.kind !== "company" && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <StateBadge path={path} />
+          <span className="text-sm text-muted-foreground">
+            {path.kind === "shared_plan"
+              ? t(`sharedPlanState.${path.state}.who`)
+              : path.state === "official"
+                ? t("approvedTrack")
+                : t(`state.${path.state}.who`)}
+          </span>
+        </p>
+      )}
+      {total > 0 && (
+        <p className="mt-2 text-muted-foreground">{progressText(path.progress)}</p>
       )}
       {/* The main path's next step has its own block on the dashboard. */}
       {isTrack && total > 0 && (
@@ -127,7 +124,7 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
         steps={steps}
         labelledBy={titleId}
         official={path.state === "official"}
-        openFallback={!isTrack}
+        start={path.startDate && formatDate(path.startDate, locale)}
         headingLevel={headingLevel === 1 ? 2 : 3}
       />
     </Wrapper>

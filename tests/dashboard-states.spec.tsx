@@ -1,14 +1,12 @@
 // Renders the dashboard blocks on their own, for the states the sample data never reaches.
 import { expect, test } from "@playwright/test";
-import { NextIntlClientProvider } from "next-intl";
-import { createElement, Fragment, type ElementType, type ReactElement, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import React, { createElement, type ReactElement } from "react";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 // Must come before the components: it replaces the navigation module they import.
 import "./helpers/stub-navigation";
+import { render } from "./helpers/render";
 import { LatestFeedback } from "../src/components/dashboard/latest-feedback";
-import { NextCheckIn } from "../src/components/dashboard/next-check-in";
 import { NextStep } from "../src/components/dashboard/next-step";
 import { SkillGaps } from "../src/components/dashboard/skill-gaps";
 import { Tracks } from "../src/components/dashboard/tracks";
@@ -20,47 +18,6 @@ import type { PathKindAndState, PathStep, PathView, StepStatus } from "../src/li
 
 // No browser needed, so run once instead of once per screen size.
 test.skip(({ isMobile }) => isMobile, "does not depend on the screen size");
-
-// Playwright compiles JSX into its own objects, so turn them into React elements before rendering.
-type PwElement = { __pw_type: "jsx"; type: unknown; props: Record<string, unknown>; key?: string };
-const wrappers = new Map<unknown, ElementType>();
-
-function toReact(node: unknown): ReactNode {
-  if (Array.isArray(node)) return node.map(toReact);
-  if (!node || typeof node !== "object" || !("__pw_type" in node)) return node as ReactNode;
-  const { type, props, key } = node as PwElement;
-  const all = { ...props, key, children: undefined };
-  // Written-out siblings are passed one by one, as React does, so it asks no keys of them.
-  const children = (Array.isArray(props.children) ? props.children : [props.children]).map(toReact);
-  if (typeof type === "string") return createElement(type, all, ...children);
-  if (typeof type === "function") {
-    if (!wrappers.has(type)) {
-      wrappers.set(type, function Wrapper(p: object) {
-        return toReact((type as (p: object) => unknown)(p));
-      });
-    }
-    return createElement(wrappers.get(type)!, all, ...children);
-  }
-  // A fragment, or a component made by React itself (the icons).
-  const fragment = (type as { __pw_jsx_fragment?: true }).__pw_jsx_fragment;
-  return createElement(fragment ? Fragment : (type as ElementType), all, ...children);
-}
-
-function render(locale: "en" | "ar", element: ReactElement) {
-  // The block itself also has to go through toReact, so its own output is converted.
-  const block = { __pw_type: "jsx", type: element.type, props: element.props };
-  const html = renderToStaticMarkup(
-    // The types want the children among the props, not as a third argument.
-    // eslint-disable-next-line react/no-children-prop
-    createElement(NextIntlClientProvider, {
-      locale,
-      messages: locale === "ar" ? ar : en,
-      timeZone: "UTC",
-      children: toReact(block),
-    }),
-  );
-  return html;
-}
 
 /** The block's text, one line per element, without the tags. */
 function lines(locale: "en" | "ar", element: ReactElement) {
@@ -122,9 +79,29 @@ const lineStep = (extra: Partial<LineStep> = {}): LineStep => ({
   ...extra,
 });
 
-/** A line on its own, with its current step's details open. */
-const openLine = (steps: LineStep[], official = false) =>
-  createElement(LearningPath, { steps, labelledBy: "title", official, openFallback: true, headingLevel: 3 });
+const line = (steps: LineStep[], official = false, start?: string) =>
+  createElement(LearningPath, { steps, labelledBy: "title", official, start, headingLevel: 3 });
+
+/**
+ * Renders with one step selected, as after a click. No step is open at first and static markup
+ * cannot be clicked, so the line's only useState() without a value (the selection) is given one.
+ */
+function selecting<T>(id: string, run: () => T): T {
+  const react = React as { useState: unknown };
+  const real = React.useState;
+  react.useState = (...args: unknown[]) => (args.length ? real(args[0]) : [id, () => {}]);
+  try {
+    return run();
+  } finally {
+    react.useState = real;
+  }
+}
+
+/** The markup and the text of a line with its first step's details open. */
+const openHtml = (locale: "en" | "ar", steps: LineStep[], official = false) =>
+  selecting(steps[0].id, () => render(locale, line(steps, official)));
+const openLines = (locale: "en" | "ar", steps: LineStep[], official = false) =>
+  selecting(steps[0].id, () => lines(locale, line(steps, official)));
 
 const current = (days: number) =>
   step("in_progress", { isCurrent: true, isOverdue: days < 0, dueDate: inDays(days) });
@@ -182,14 +159,8 @@ for (const locale of ["en", "ar"] as const) {
       test(`plural text for ${n} days`, () => {
         const late = lines(locale, createElement(NextStep, { official: true, today, steps: [current(-n)] }));
         expect(late).toContain(form(text.nextStep.late, name, n));
-        expect(late).toContain(text.learningPath.overdue);
         const due = lines(locale, createElement(NextStep, { official: true, today, steps: [current(n)] }));
         expect(due).toContain(form(text.nextStep.dueIn, name, n));
-        expect(due).not.toContain(text.learningPath.overdue);
-        const ahead = lines(locale, createElement(NextCheckIn, { today, date: inDays(n) }));
-        expect(ahead).toContain(form(text.checkIn.in, name, n));
-        const past = lines(locale, createElement(NextCheckIn, { today, date: inDays(-n) }));
-        expect(past).toContain(form(text.checkIn.late, name, n));
       });
     }
 
@@ -197,7 +168,6 @@ for (const locale of ["en", "ar"] as const) {
       const due = lines(locale, createElement(NextStep, { official: true, today, steps: [current(0)] }));
       expect(due).toContain(text.nextStep.today);
       expect(due).not.toContain(text.learningPath.overdue);
-      expect(lines(locale, createElement(NextCheckIn, { today, date: today }))).toContain(text.checkIn.today);
     });
 
     for (const [name, steps, expected] of [
@@ -214,10 +184,9 @@ for (const locale of ["en", "ar"] as const) {
     }
 
     for (const [name, element, expected] of [
-      ["no check-in", createElement(NextCheckIn, { today }), [text.checkIn.title, text.checkIn.none]],
       ["no feedback", createElement(LatestFeedback, {}), [text.feedback.title, text.feedback.none]],
       ["no skill gaps", createElement(SkillGaps, { skills: [] }), [text.skillGaps.title, text.skillGaps.none]],
-      ["no tracks", createElement(Tracks, { tracks: [] }), [text.tracks.title, text.tracks.intro, text.tracks.none]],
+      ["no tracks", createElement(Tracks, { tracks: [] }), [text.tracks.title, text.tracks.none]],
     ] as const) {
       test(name, () => {
         expect(lines(locale, element)).toEqual(expected);
@@ -237,28 +206,79 @@ for (const locale of ["en", "ar"] as const) {
       ]);
     });
 
-    test("a check-in in the past reads as late", () => {
-      const expected = {
-        en: { 1: "1 day late", 2: "2 days late", 3: "3 days late", 11: "11 days late" },
-        ar: { 1: "متأخرة يومًا واحدًا", 2: "متأخرة يومين", 3: "متأخرة 3 أيام", 11: "متأخرة 11 يومًا" },
-      }[locale];
-      for (const [days, words] of Object.entries(expected)) {
-        expect(lines(locale, createElement(NextCheckIn, { today, date: inDays(-days) }))).toContain(words);
-      }
+    const feedback = { comment: "Invented comment", mentorName: "Invented mentor", date: today };
+    const hint = { text: "Invented hint", authorName: "Invented admin" };
+
+    for (const [name, props, expected] of [
+      ["feedback shows the comment and the name only", { feedback }, [text.feedback.title, "Invented comment", "Invented mentor"]],
+      [
+        "a hint follows the feedback, with its own title and author",
+        { feedback, hint },
+        [text.feedback.title, "Invented comment", "Invented mentor", text.feedback.hintTitle, "Invented hint", "Invented admin"],
+      ],
+      [
+        "a hint shows without any feedback",
+        { hint },
+        [text.feedback.title, text.feedback.none, text.feedback.hintTitle, "Invented hint", "Invented admin"],
+      ],
+    ] as const) {
+      test(name, () => {
+        expect(lines(locale, createElement(LatestFeedback, props))).toEqual(expected);
+      });
+    }
+
+    test("the hint's title is these exact words", () => {
+      expect(text.feedback.hintTitle).toBe(locale === "en" ? "Hint for this step" : "تلميح لهذه الخطوة");
     });
 
-    test("feedback without a step leaves the step line out", () => {
-      const feedback = { comment: "Invented comment", mentorName: "Invented mentor", date: today };
-      const shown = lines(locale, createElement(LatestFeedback, { feedback }));
-      expect(shown.slice(0, 3)).toEqual([text.feedback.title, "Invented comment", "Invented mentor"]);
-      expect(shown).toHaveLength(4);
+    test("each skill says its level then the required one, with no self-rating", () => {
+      const skills = [
+        { id: "a", name: "Invented first", requiredLevel: 3, mentorRating: 1, selfRating: 2 },
+        { id: "b", name: "Invented second", requiredLevel: 2, mentorRating: 1, selfRating: 3 },
+      ] as const;
+      const level = (have: number, need: number) =>
+        ({ en: `Level ${have}, needs ${need}`, ar: `المستوى ${have}، والمطلوب ${need}` })[locale];
+      const element = createElement(SkillGaps, { skills: [...skills] });
+      expect(lines(locale, element)).toEqual([
+        { en: "Skills to improve", ar: "مهارات تحتاج إلى تطوير" }[locale],
+        "Invented first",
+        level(1, 3),
+        "Invented second",
+        level(1, 2),
+      ]);
+      expect(render(locale, element)).not.toMatch(/<(dl|dt|dd|svg)\b/);
     });
+
+    test("next step on an official overdue step says late once, with the icon, and the deadline", () => {
+      const element = createElement(NextStep, { official: true, today, steps: [current(-3)] });
+      const late = form(text.nextStep.late, locale === "en" ? "other" : "few", 3);
+      const deadline = text.nextStep.dueDate.replace("{date}", locale === "en" ? "12 March 2027" : "12 مارس 2027");
+      expect(deadline).toContain(locale === "en" ? "Deadline" : "الموعد النهائي");
+      expect(lines(locale, element)).toEqual([
+        { en: "What to do now", ar: "المطلوب الآن" }[locale],
+        "Invented step",
+        late,
+        deadline,
+      ]);
+      const html = render(locale, element);
+      expect(html.match(/<svg\b/g)).toHaveLength(1);
+      expect(html).toMatch(/<span class="[^"]*text-destructive[^"]*"><svg [^>]*triangle-alert[^>]*aria-hidden="true"/);
+    });
+
+    for (const days of [0, 1, 5]) {
+      test(`next step due in ${days} days is not marked late`, () => {
+        const element = createElement(NextStep, { official: true, today, steps: [current(days)] });
+        const html = render(locale, element);
+        expect(html).not.toContain("<svg");
+        expect(html).not.toContain("text-destructive");
+        expect(lines(locale, element)).toHaveLength(4);
+      });
+    }
 
     test("track with no steps says so, without progress or a next step", () => {
       const element = createElement(Tracks, { tracks: [view()] });
       expect(lines(locale, element)).toEqual([
         text.tracks.title,
-        text.tracks.intro,
         "Invented track",
         text.pathBlock.state.private.label,
         text.learningPath.empty,
@@ -274,30 +294,34 @@ for (const locale of ["en", "ar"] as const) {
         const shown = lines(locale, element);
         const { state: states, sharedPlanState, approvedTrack } = text.pathBlock;
         const own = pair.kind === "shared_plan" ? sharedPlanState[pair.state] : states[pair.state];
-        const who = kind === "self_learning" && state === "official" ? approvedTrack : own.who;
+        // A company path has no badge and no audience text.
+        const label = kind === "company" ? undefined : own.label;
+        const who =
+          kind === "company" ? undefined : "who" in own && !(kind === "self_learning" && state === "official") ? own.who : approvedTrack;
         expect(shown[0]).toBe(text.pathBlock.kind[kind]);
-        expect(shown).toContain(own.label);
-        expect(shown).toContain(who);
+        if (label) expect(shown).toContain(label);
+        if (who) expect(shown).toContain(who);
         // No text that belongs to another kind or state.
         const all = [...Object.values(states), ...Object.values(sharedPlanState)];
-        for (const other of [...all.map((s) => s.who), approvedTrack]) {
+        for (const other of [...all.flatMap((s) => ("who" in s ? [s.who] : [])), approvedTrack]) {
           if (other !== who) expect(shown).not.toContain(other);
         }
         for (const other of all.map((s) => s.label)) {
-          if (other !== own.label) expect(shown).not.toContain(other);
+          if (other !== label) expect(shown).not.toContain(other);
         }
+        if (kind === "company") expect(render(locale, element).split("<ol")[0]).not.toContain("<svg");
         expect(shown).toContain(
           text.dashboard.progress
             .replace("{done}", "1")
             .replace(/\{count, plural,.*\}\}/, form(text.dashboard.progress, locale === "en" ? "other" : "two", 2))
             .trim(),
         );
-        // Only a track has a "next" line. Both start with the current step open.
+        // Only a track has a "next" line. No step is open at first.
         const next = text.tracks.next.replace("{title}", "").trim();
         expect(shown.some((line) => line.startsWith(next))).toBe(kind === "self_learning");
         const html = render(locale, element);
-        expect(html.match(/role="region"/g)).toHaveLength(1);
-        expect(html.match(/aria-expanded="true"/g)).toHaveLength(1);
+        expect(html).not.toContain('role="region"');
+        expect(html).not.toContain('aria-expanded="true"');
         expect(html).toMatch(kind === "self_learning" ? /^<article / : /^<section /);
       });
     }
@@ -328,12 +352,13 @@ for (const locale of ["en", "ar"] as const) {
       const many = "First line\nSecond line";
       const kept = (html: string) =>
         html.match(/<p class="[^"]*\bwhitespace-pre-line\b[^"]*"><bdi>First line\nSecond line<\/bdi><\/p>/g) ?? [];
-      const line = openLine([
-        lineStep({ description: many, notes: many, returned: { comment: many, date: today } }),
-      ]);
-      expect(kept(render(locale, line))).toHaveLength(3);
-      const feedback = { comment: many, mentorName: "Invented mentor", date: today };
-      expect(kept(render(locale, createElement(LatestFeedback, { feedback })))).toHaveLength(1);
+      const steps = [lineStep({ description: many, notes: many, returned: { comment: many, date: today } })];
+      expect(kept(openHtml(locale, steps))).toHaveLength(3);
+      const element = createElement(LatestFeedback, {
+        feedback: { comment: many, mentorName: "Invented mentor", date: today },
+        hint: { text: many, authorName: "Invented admin" },
+      });
+      expect(kept(render(locale, element))).toHaveLength(2);
     });
 
     test("shared says it is not official", () => {
@@ -366,27 +391,85 @@ for (const locale of ["en", "ar"] as const) {
         steps: [step("todo", { isCurrent: true, dueDate: undefined })],
       });
       expect(lines(locale, element)).toEqual([text.nextStep.title, "Invented step"]);
-      for (const html of [render(locale, element), render(locale, openLine([lineStep()]))]) {
+      for (const html of [render(locale, element), openHtml(locale, [lineStep()])]) {
         expect(html).not.toMatch(/<(p|dd)\b[^>]*><\/\1>/);
       }
       expect(render(locale, element).match(/<p\b/g)).toHaveLength(1);
     });
 
-    test("with no current step, only the main path opens one", () => {
-      const html = (path: PathView) => render(locale, createElement(PathBlock, { path, headingLevel: 2 }));
-      const steps = [step("done"), step("waiting_review")];
-      expect(html(view({ steps }))).not.toContain('role="region"');
-      expect(html(view({ steps }))).not.toContain('aria-expanded="true"');
-      expect(html(view({ kind: "company", state: "official", steps })).match(/role="region"/g)).toHaveLength(1);
+    test("no step is open at first, with or without a current step", () => {
+      for (const steps of [[step("done"), step("todo", { isCurrent: true })], [step("done"), step("waiting_review")]]) {
+        for (const path of [view({ steps }), view({ kind: "company", state: "official", steps })]) {
+          const html = render(locale, createElement(PathBlock, { path, headingLevel: 2 }));
+          expect(html).not.toContain('role="region"');
+          expect(html).not.toContain("aria-controls");
+          expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
+        }
+      }
     });
 
     for (const level of [1, 2] as const) {
-      test(`a path block with heading level ${level} puts its panel one level lower`, () => {
+      test(`a path block with heading level ${level} puts its open panel one level lower`, () => {
         const steps = [step("todo", { isCurrent: true, returned })];
-        const html = render(locale, createElement(PathBlock, { path: view({ steps }), headingLevel: level }));
+        const element = createElement(PathBlock, { path: view({ steps }), headingLevel: level });
+        const html = selecting(steps[0].id, () => render(locale, element));
         expect(html.match(/<h[1-6]\b/g)).toEqual([`<h${level}`, `<h${level + 1}`, `<h${level + 2}`]);
       });
     }
+
+    test("a line shows only the title and the marks; status and date are for screen readers", () => {
+      const steps = [lineStep({ isOverdue: true, due: "Invented date", returned: { comment: "Invented comment", date: today } })];
+      const html = render(locale, line(steps, true));
+      const button = html.match(/<button[\s\S]*<\/button>/)![0];
+      expect(button).toContain('aria-current="step"');
+      const hidden = button.match(/<span class="sr-only">[\s\S]*?<\/span>/g)!.map((h) => h.replace(/<[^>]*>/g, ""));
+      expect(hidden).toEqual([text.learningPath.status.todo, `${text.learningPath.due} Invented date`]);
+      const seen = button
+        .replace(/<span class="sr-only">[\s\S]*?<\/span>/g, "")
+        .replace(/<[^>]*>/g, "\n")
+        .split("\n")
+        .filter(Boolean);
+      expect(seen).toEqual(["Invented step", text.learningPath.overdue, text.learningPath.returned]);
+    });
+
+    // The end date is the last step's due or target date.
+    const two = (first?: string, last?: string) => [
+      lineStep({ id: "one", due: first }),
+      lineStep({ id: "two", isCurrent: false, due: last }),
+    ];
+    for (const [name, start, steps, expected] of [
+      ["both dates", "Start date", two("First date", "Last date"), [["start", "Start date"], ["end", "Last date"]]],
+      ["only a start date", "Start date", two("First date"), [["start", "Start date"]]],
+      ["only an end date", undefined, two(undefined, "Last date"), [["end", "Last date"]]],
+      ["no date", undefined, two("First date"), []],
+    ] as const) {
+      test(`a line with ${name}`, () => {
+        const html = render(locale, line([...steps], true, start));
+        const items = html.split("<li").slice(1);
+        const found = items.flatMap((item, index) =>
+          [...item.matchAll(/<span class="block [^"]*">([^<]*)<\/span><span class="block [^"]*">([^<]*)<\/span>/g)].map(
+            (m) => ({ index, label: m[1], date: m[2] }),
+          ),
+        );
+        expect(found).toEqual(
+          expected.map(([key, date]) => ({ index: key === "start" ? 0 : 1, label: text.learningPath[key], date })),
+        );
+        expect(html.match(/<p\b/g) ?? []).toHaveLength(expected.length);
+      });
+    }
+
+    test("the date labels are these exact words", () => {
+      expect([text.learningPath.start, text.learningPath.end, text.learningPath.due]).toEqual(
+        { en: ["Start", "End", "Deadline"], ar: ["البداية", "النهاية", "الموعد النهائي"] }[locale],
+      );
+    });
+
+    test("a path with one step shows both dates above it", () => {
+      const html = render(locale, line([lineStep({ due: "Last date" })], true, "Start date"));
+      expect(html.match(/<p\b/g)).toHaveLength(1);
+      expect(html.indexOf("Start date")).toBeLessThan(html.indexOf("Last date"));
+      expect(html.indexOf("Last date")).toBeLessThan(html.indexOf("<button"));
+    });
 
     // A shared plan waiting for approval is not official: its past date is only an aim.
     for (const days of [-11, -1, 0, 5]) {
@@ -407,22 +490,13 @@ for (const locale of ["en", "ar"] as const) {
           const html = render(locale, element);
           expect(html).not.toContain("<svg");
           const banned = {
-            en: [/late/i, /overdue/i, /due date/i, /due/i],
-            ar: [/متأخر/, /تأخر/, new RegExp(text.learningPath.overdue), new RegExp(text.learningPath.due)],
+            en: [/late/i, /overdue/i, /deadline/i, /due/i],
+            ar: [/متأخر/, /تأخر/, new RegExp(text.learningPath.overdue), new RegExp(text.learningPath.due), /النهائي/],
           }[locale];
           for (const word of banned) expect(lines(locale, element).join("\n")).not.toMatch(word);
         }
       });
     }
-
-    test("next step on an official path still says how late and the due date", () => {
-      const element = createElement(NextStep, { today, steps: [current(-3)], official: true });
-      const shown = lines(locale, element);
-      expect(shown).toContain(text.learningPath.overdue);
-      expect(shown).toContain(form(text.nextStep.late, locale === "en" ? "other" : "few", 3));
-      expect(shown).toContain(text.nextStep.dueDate.replace("{date}", locale === "en" ? "12 March 2027" : "12 مارس 2027"));
-      expect(shown.join("\n")).not.toContain(text.nextStep.targetDate.split("{")[0]);
-    });
 
     // The marks a track's card in the dashboard list can carry: [name, steps, overdue, returned].
     const late = step("todo", { id: "late", isOverdue: true });
@@ -479,31 +553,31 @@ for (const locale of ["en", "ar"] as const) {
     });
 
     for (const official of [false, true]) {
-      test(`${official ? "official" : "unofficial"} line calls the date a ${official ? "due" : "target"} date`, () => {
-        const shown = lines(locale, openLine([lineStep({ due: "Invented date" })], official));
+      test(`${official ? "official" : "unofficial"} line calls the date a ${official ? "deadline" : "target date"}`, () => {
+        const shown = openLines(locale, [lineStep({ due: "Invented date" })], official);
         const word = text.learningPath[official ? "due" : "target"];
         const wrong = text.learningPath[official ? "target" : "due"];
-        // Once for assistive technology on the line, once in the panel.
-        expect(shown.filter((line) => line.trim() === word)).toHaveLength(2);
+        // With the date for assistive technology on the line, and as a label in the panel.
+        expect(shown.filter((line) => line === `${word} Invented date`)).toHaveLength(1);
+        expect(shown.filter((line) => line === word)).toHaveLength(1);
         expect(shown.map((line) => line.trim())).not.toContain(wrong);
       });
     }
 
     test("a web link opens in a new tab, safely, and says so", () => {
       for (const link of ["http://example.com/a", "https://example.com/a", "HTTPS://example.com/a"]) {
-        const element = openLine([lineStep({ link })]);
-        const anchor = render(locale, element).match(/<a [^>]*>/)?.[0] ?? "";
+        const anchor = openHtml(locale, [lineStep({ link })]).match(/<a [^>]*>/)?.[0] ?? "";
         expect(anchor).toContain(`href="${link}"`);
         expect(anchor).toContain('target="_blank"');
         expect(anchor).toContain('rel="noopener noreferrer"');
-        expect(lines(locale, element).join("\n").replace(/&#x27;/g, "'")).toContain(text.learningPath.link);
+        expect(openLines(locale, [lineStep({ link })]).join("\n").replace(/&#x27;/g, "'")).toContain(text.learningPath.link);
       }
       expect(text.learningPath.link).toContain(locale === "en" ? "new tab" : "علامة تبويب جديدة");
     });
 
     test("a web link with spaces around it works", () => {
       for (const link of ["  https://example.com/a  ", "\n\thttp://example.com/a\n"]) {
-        const anchor = render(locale, openLine([lineStep({ link })])).match(/<a [^>]*>/)?.[0] ?? "";
+        const anchor = openHtml(locale, [lineStep({ link })]).match(/<a [^>]*>/)?.[0] ?? "";
         expect(anchor).toContain(`href="${link.trim()}"`);
         expect(anchor).toContain('rel="noopener noreferrer"');
       }
@@ -520,7 +594,7 @@ for (const locale of ["en", "ar"] as const) {
       "//example.com/a",
     ]) {
       test(`the link ${JSON.stringify(link)} is plain text, never a link`, () => {
-        const html = render(locale, openLine([lineStep({ link })]));
+        const html = openHtml(locale, [lineStep({ link })]);
         expect(html.replace(/&#x27;/g, "'")).toContain(`<bdi>${link.trim()}</bdi>`);
         expect(html).not.toContain("<a ");
         expect(html).not.toContain("href=");
@@ -528,13 +602,13 @@ for (const locale of ["en", "ar"] as const) {
     }
 
     test("a blank link adds nothing", () => {
-      const plain = render(locale, openLine([lineStep()]));
+      const plain = openHtml(locale, [lineStep()]);
       // Ids differ between renders only by React's counter, which starts over each time.
-      for (const link of ["", "   "]) expect(render(locale, openLine([lineStep({ link })]))).toBe(plain);
+      for (const link of ["", "   "]) expect(openHtml(locale, [lineStep({ link })])).toBe(plain);
     });
 
     test("an overdue mark shows on the step and in its details", () => {
-      const shown = lines(locale, openLine([lineStep({ isOverdue: true, due: "Invented date" })], true));
+      const shown = openLines(locale, [lineStep({ isOverdue: true, due: "Invented date" })], true);
       expect(shown.filter((line) => line === text.learningPath.overdue)).toHaveLength(2);
     });
   });
@@ -562,11 +636,13 @@ test("English text on the Arabic page is kept apart with <bdi>", () => {
   const feedback = render(
     "ar",
     createElement(LatestFeedback, {
-      feedback: { comment, mentorName: "Invented mentor", date: today, stepTitle: title },
+      feedback: { comment, mentorName: "Invented mentor", date: today },
+      hint: { text: title, authorName: "Invented admin" },
     }),
   );
-  expect(feedback).toContain(`<bdi>${comment}</bdi>`);
-  expect(feedback).toContain(isolatedTitle);
+  for (const words of [comment, "Invented mentor", title, "Invented admin"]) {
+    expect(feedback).toContain(`<bdi>${words}</bdi>`);
+  }
 
   const track = view({
     title,
@@ -576,17 +652,15 @@ test("English text on the Arabic page is kept apart with <bdi>", () => {
   const tracks = render("ar", createElement(Tracks, { tracks: [track] }));
   // In the list: the track's name and the title inside the "next" sentence.
   expect(tracks.split(isolatedTitle)).toHaveLength(3);
-  const trackPage = render("ar", createElement(PathBlock, { path: track, headingLevel: 1 }));
+  const element = createElement(PathBlock, { path: track, headingLevel: 1 });
+  const trackPage = selecting(track.steps[0].id, () => render("ar", element));
   // The track's name, the "next" sentence, the step on the line and the panel's heading.
   expect(trackPage.split(isolatedTitle)).toHaveLength(5);
   expect(trackPage).toContain(`<bdi>${comment}</bdi>`);
 
-  const panel = render(
-    "ar",
-    openLine([
-      lineStep({ title, description: "Read it.", notes: "Take notes.", skill: "CSS", returned: { comment, date: today } }),
-    ]),
-  );
+  const panel = openHtml("ar", [
+    lineStep({ title, description: "Read it.", notes: "Take notes.", skill: "CSS", returned: { comment, date: today } }),
+  ]);
   for (const words of ["Read it.", "Take notes.", "CSS", comment]) expect(panel).toContain(`<bdi>${words}</bdi>`);
   // On the line and as the panel's heading.
   expect(panel.split(isolatedTitle)).toHaveLength(3);

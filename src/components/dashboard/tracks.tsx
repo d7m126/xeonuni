@@ -48,7 +48,6 @@ export function Tracks({ tracks, className }: { tracks: PathView[]; className?: 
 
   return (
     <Section title={t("title")} className={className}>
-      <p className="mt-1 text-muted-foreground">{t("intro")}</p>
       {tracks.length === 0 ? (
         <p className="mt-4">{t("none")}</p>
       ) : (

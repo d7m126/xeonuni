@@ -5,8 +5,8 @@ export type DateString = string;
 
 export type StepStatus = "todo" | "in_progress" | "waiting_review" | "done";
 
-/** A skill level, from 1 to 5. */
-export type SkillLevel = 1 | 2 | 3 | 4 | 5;
+/** A skill level, from 1 (low) to 3 (high). */
+export type SkillLevel = 1 | 2 | 3;
 
 export type MentorComment = {
   comment: string;
@@ -35,6 +35,8 @@ export type PathStep = {
   skill?: string;
   /** The mentor's comment on a step they sent back. */
   returned?: MentorComment;
+  /** Written by the mentor or the admin. */
+  hint?: { text: string; authorName: string };
   isOverdue: boolean;
   isCurrent: boolean;
 };
@@ -43,7 +45,7 @@ export type PathView = PathKindAndState & {
   id: string;
   title: string;
   goal?: string;
-  weeks?: number;
+  startDate?: DateString;
   steps: PathStep[];
   progress: { done: number; total: number };
 };
@@ -58,7 +60,6 @@ export type SkillRating = {
 
 export type Feedback = MentorComment & {
   mentorName: string;
-  stepTitle?: string;
 };
 
 export type TraineeDashboard = {
@@ -67,7 +68,6 @@ export type TraineeDashboard = {
   mentorName: string;
   path: PathView;
   skillGaps: SkillRating[];
-  nextCheckIn?: DateString;
   latestFeedback?: Feedback;
   tracks: PathView[];
 };
