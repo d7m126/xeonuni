@@ -163,6 +163,25 @@ test("dates count from today in the company's time zone, whatever the computer's
   });
 });
 
+test("saved moments are right when the database's time zone is not UTC", async () => {
+  await withDatabase(async (db, url) => {
+    await db.query(`ALTER DATABASE ${new URL(url).pathname.slice(1)} SET timezone = 'Asia/Riyadh'`);
+    await seeded(url, { FAKE_NOW: fakeNow });
+    const [first] = await rows(db, `SELECT "createdAt" FROM "Feedback" ORDER BY "createdAt" LIMIT 1`);
+    expect(first.createdAt.toISOString()).toBe(`${onDay(-27)}T09:00:00.000Z`);
+  });
+});
+
+test("a time zone in the address does not move saved moments", async () => {
+  await withDatabase(async (db, url) => {
+    const address = new URL(url);
+    address.searchParams.set("options", "-c TimeZone=Asia/Riyadh");
+    await seeded(address.toString(), { FAKE_NOW: fakeNow });
+    const [first] = await rows(db, `SELECT "createdAt" FROM "Feedback" ORDER BY "createdAt" LIMIT 1`);
+    expect(first.createdAt.toISOString()).toBe(`${onDay(-27)}T09:00:00.000Z`);
+  });
+});
+
 test("no saved moment is in the future", async () => {
   await withDatabase(async (db, url) => {
     // The real clock, then just after the company's midnight, when "today at 09:00 UTC" is ahead.

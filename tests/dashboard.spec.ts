@@ -135,9 +135,13 @@ for (const { locale, text } of languages) {
       (await block(page, title).innerText()).split("\n").map((line) => line.trim()).filter(Boolean);
 
     test("latest feedback shows the comment and the mentor's name only", async ({ page }) => {
-      const { latestFeedback, mentorName } = await load();
       await open(page, locale);
-      expect(await blockLines(page, text.feedback.title)).toEqual([text.feedback.title, latestFeedback!.comment, mentorName]);
+      // The returned step's comment, typed in English, is the newest.
+      expect(await blockLines(page, text.feedback.title)).toEqual([
+        text.feedback.title,
+        "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.",
+        locale === "en" ? "Khalid Nasser" : "خالد ناصر",
+      ]);
     });
 
     test("the hint names the current step and shows its text and author", async ({ page }) => {

@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { test as base, expect } from "@playwright/test";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { Client } from "pg";
-
-// Only used to create and drop the temporary databases; never the development database.
-const serverUrl = process.env.TEST_DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5432/journey_test";
+import { serverUrl } from "./database-url";
 
 async function onServer(sql: string) {
   const client = new Client({ connectionString: serverUrl });
@@ -100,3 +100,23 @@ export async function refused(db: Client, change: () => Promise<unknown>, code: 
 export const CHECK = "23514";
 export const UNIQUE = "23505";
 export const FOREIGN_KEY = "23503";
+
+export async function seedDatabase(url: string, env: Record<string, string> = {}) {
+  const result = await run(
+    process.execPath,
+    ["--require", path.resolve("tests/helpers/preload.cjs"), "--import", pathToFileURL(require.resolve("tsx")).href, "prisma/seed.ts"],
+    url,
+    { env },
+  );
+  expect(result.code, result.output).toBe(0);
+}
+
+/** A migrated temporary database with the sample data; `seed` fills it again. */
+export async function createSampleDatabase(env: Record<string, string> = {}) {
+  const database = await createDatabase();
+  const migrated = await prisma(["migrate", "deploy"], database.url);
+  expect(migrated.code, migrated.output).toBe(0);
+  const seed = () => seedDatabase(database.url, env);
+  await seed();
+  return { ...database, seed };
+}

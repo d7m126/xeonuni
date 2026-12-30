@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+import { Client } from "pg";
+import * as sample from "../prisma/sample-data";
 import { getBigStep, getTraineeDashboard, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
 import {
   getBigStepDates,
@@ -9,8 +11,48 @@ import {
   getStepToDo,
   isOverdue,
 } from "../src/lib/dashboard/progress";
-import { sampleData } from "../src/lib/dashboard/sample-data";
 import type { PathState, SkillLevel, StepStatus, TraineeDashboard } from "../src/lib/dashboard/types";
+import { createSampleDatabase, insert } from "./helpers/database";
+
+// Noon in Riyadh. The frozen database is seeded as of this moment, so its dates are known.
+const noon = "2027-03-15T09:00:00Z";
+type Frozen = { url: string; db: Client; reseed: () => Promise<void> };
+
+/** `frozen`: a database of the worker's own, which the data functions read during the test. */
+const test = base.extend<{ frozen: Frozen }, { frozenDatabase: Frozen }>({
+  frozenDatabase: [
+    async ({}, provide) => {
+      const database = await createSampleDatabase({ FAKE_NOW: noon });
+      const db = new Client({ connectionString: database.url });
+      try {
+        await db.connect();
+        await provide({ url: database.url, db, reseed: database.seed });
+      } finally {
+        await db.end();
+        await database.drop();
+      }
+    },
+    { scope: "worker" },
+  ],
+  frozen: async ({ frozenDatabase }, provide) => {
+    // getDb keeps its client on globalThis, so swap both, and put them back.
+    const holder = globalThis as unknown as { db?: { $disconnect(): Promise<void> } };
+    const before = { url: process.env.DATABASE_URL, db: holder.db };
+    process.env.DATABASE_URL = frozenDatabase.url;
+    holder.db = undefined;
+    try {
+      await provide(frozenDatabase);
+    } finally {
+      await (holder.db as { $disconnect(): Promise<void> } | undefined)?.$disconnect();
+      process.env.DATABASE_URL = before.url;
+      holder.db = before.db;
+    }
+  },
+});
+
+const khalid = { en: "Khalid Nasser", ar: "خالد ناصر" };
+const pickText = (text: { en?: string; ar?: string }, locale: "en" | "ar") =>
+  (text[locale] ?? text[locale === "en" ? "ar" : "en"])!;
 
 // No browser needed, so run once instead of once per screen size.
 test.skip(({ isMobile }) => isMobile, "data rules do not depend on the screen size");
@@ -147,26 +189,19 @@ async function at<T>(instant: string, run: () => Promise<T>) {
   }
 }
 
-function texts(data: TraineeDashboard) {
+function pathTexts(p: TraineeDashboard["path"]) {
   return [
-    data.traineeName,
-    data.mentorName,
-    ...[data.path, ...data.tracks].flatMap((p) => [
-      p.title,
-      p.goal,
-      ...p.bigSteps.map((b) => b.title),
-      ...p.steps.flatMap((s) => [s.title, s.description, s.notes, s.skill, s.returned?.comment, s.hint?.text, s.hint?.authorName]),
-    ]),
-    ...data.skillGaps.map((s) => s.name),
-    data.latestFeedback?.comment,
-    data.latestFeedback?.mentorName,
+    p.title,
+    p.goal,
+    ...p.bigSteps.map((b) => b.title),
+    ...p.steps.flatMap((s) => [s.title, s.description, s.notes]),
   ].filter((text) => text !== undefined);
 }
 
 for (const locale of ["en", "ar"] as const) {
   test.describe(`dashboard data ${locale}`, () => {
-    // Noon in Riyadh.
-    const load = () => at("2027-03-15T09:00:00Z", () => getTraineeDashboard(locale));
+    test.beforeEach(({ frozen }) => void frozen);
+    const load = () => at(noon, () => getTraineeDashboard(locale));
 
     test("path has 8 steps in due date order with the expected states", async () => {
       const { today, path } = await load();
@@ -189,7 +224,7 @@ for (const locale of ["en", "ar"] as const) {
       const returned = data.path.steps.find((s) => s.returned)!;
       expect(data.latestFeedback).toEqual({
         ...returned.returned,
-        mentorName: data.mentorName,
+        mentorName: khalid[locale],
       });
       expect(data.latestFeedback?.date).toBe("2027-03-14");
 
@@ -209,13 +244,14 @@ for (const locale of ["en", "ar"] as const) {
 
     test("levels are within 1 to 3, only the current step has a hint and two paths have a start date", async () => {
       const data = await load();
-      for (const skill of sampleData.skills) {
+      expect(data.skillGaps.length).toBeGreaterThan(0);
+      for (const skill of data.skillGaps) {
         for (const level of [skill.requiredLevel, skill.mentorRating, skill.selfRating]) {
           expect([1, 2, 3], skill.id).toContain(level);
         }
       }
       expect(data.path.steps.filter((s) => s.hint).map((s) => [s.id, s.isCurrent])).toEqual([["form", true]]);
-      expect(data.path.steps.find((s) => s.hint)!.hint!.authorName).toBe(data.mentorName);
+      expect(data.path.steps.find((s) => s.hint)!.hint!.authorName).toBe(khalid[locale]);
       expect([data.path, ...data.tracks].map((p) => [p.id, p.startDate])).toEqual([
         ["company", "2027-01-18"],
         ["design", "2027-03-01"],
@@ -226,11 +262,12 @@ for (const locale of ["en", "ar"] as const) {
       expect(data).not.toHaveProperty("nextCheckIn");
     });
 
-    test("only an official path has overdue steps, even when every date is past", async () => {
-      const samples = sampleData.tracks.flatMap((t) => t.bigSteps.flatMap((b) => b.steps));
-      const before = samples.map((s) => s.dueInDays);
-      samples.forEach((s) => (s.dueInDays = -5));
+    test("only an official path has overdue steps, even when every date is past", async ({ frozen }) => {
       try {
+        await frozen.db.query(
+          `UPDATE "Step" SET "dueDate" = '2027-03-10' WHERE "bigStepId" IN
+             (SELECT b."id" FROM "BigStep" b JOIN "LearningPath" p ON p."id" = b."pathId" WHERE p."kind" = 'self_learning')`,
+        );
         const { tracks } = await load();
         for (const track of tracks) {
           expect(track.steps.map((s) => s.dueDate)).toEqual(track.steps.map(() => "2027-03-10"));
@@ -245,41 +282,68 @@ for (const locale of ["en", "ar"] as const) {
         }
         expect(tracks.find((t) => t.state === "official")!.steps.some((s) => s.isOverdue)).toBe(true);
       } finally {
-        samples.forEach((s, i) => (s.dueInDays = before[i]));
+        await frozen.reseed();
       }
     });
 
-    test("latest feedback takes a newer returned step from an official track, never an unofficial one", async () => {
+    test("latest feedback takes a newer returned step from an official track, never an unofficial one", async ({ frozen }) => {
       const before = await load();
-      const comment = { en: "Invented newer comment", ar: "تعليق أحدث مختلق" };
-      for (const track of sampleData.tracks) {
-        const step = track.bigSteps[0].steps[0];
-        const original = step.returned;
-        // Today, so newer than every other comment.
-        step.returned = { comment, inDays: 0 };
+      const comment = "Invented newer comment";
+      for (const track of before.tracks) {
+        const step = track.steps[0];
         try {
+          await frozen.db.query(`UPDATE "Step" SET "status" = 'in_progress' WHERE "id" = $1`, [step.id]);
+          // Now, so newer than every other comment.
+          await insert(frozen.db, "StepReview", { stepId: step.id, reviewerId: "khalid", decision: "returned", comment, createdAt: noon });
           const { latestFeedback } = await load();
           expect(latestFeedback, track.state).toEqual(
-            track.state === "official"
-              ? {
-                  comment: comment[locale],
-                  date: "2027-03-15",
-                  mentorName: before.mentorName,
-                }
-              : before.latestFeedback,
+            track.state === "official" ? { comment, date: "2027-03-15", mentorName: khalid[locale] } : before.latestFeedback,
           );
         } finally {
-          step.returned = original;
+          await frozen.reseed();
         }
       }
       expect((await load()).latestFeedback).toEqual(before.latestFeedback);
     });
 
-    test("has no empty text, and is in the right language", async () => {
-      for (const text of texts(await load())) {
+    test("company text is in the page's language, and typed text stays as typed", async () => {
+      const data = await load();
+      const arabic = /\p{Script=Arabic}/u;
+      const inPageLanguage = [data.traineeName, ...pathTexts(data.path), ...data.skillGaps.map((s) => s.name), ...data.path.steps.flatMap((s) => [s.skill, s.hint?.authorName].filter((t) => t !== undefined)), data.latestFeedback!.mentorName];
+      for (const text of inPageLanguage) {
         expect(text.trim()).not.toBe("");
-        if (locale === "ar") expect(text).toMatch(/\p{Script=Arabic}/u);
-        else expect(text).not.toMatch(/\p{Script=Arabic}/u);
+        if (locale === "ar") expect(text).toMatch(arabic);
+        else expect(text).not.toMatch(arabic);
+      }
+      const typed = { design: "en", terminal: "en", speaking: "ar", "testing-habits": "ar" } as const;
+      expect(data.tracks.map((t) => t.id).sort()).toEqual(Object.keys(typed).sort());
+      for (const track of data.tracks) {
+        const language = typed[track.id as keyof typeof typed];
+        for (const text of pathTexts(track)) {
+          expect(text.trim()).not.toBe("");
+          if (language === "ar") expect(text, track.id).toMatch(arabic);
+          else expect(text, track.id).not.toMatch(arabic);
+        }
+      }
+      const hint = data.path.steps.find((s) => s.hint)!.hint!.text;
+      const returned = data.path.steps.find((s) => s.returned)!.returned!.comment;
+      for (const text of [hint, returned, data.latestFeedback!.comment]) {
+        expect(text.trim()).not.toBe("");
+        expect(text).not.toMatch(arabic);
+      }
+      expect(hint).toBe(sample.paths[0].bigSteps[1].steps[1].hint!.text);
+      expect(returned).toBe(sample.paths[0].bigSteps[1].steps[2].returned!.comment);
+    });
+
+    test("today is the company's day, and a step is late from the company's midnight", async () => {
+      // The current step is due on the 12th. The 3rd step is waiting for review, so never late.
+      for (const [instant, today, late] of [
+        ["2027-03-12T20:59:59Z", "2027-03-12", []],
+        ["2027-03-12T21:00:00Z", "2027-03-13", [4]],
+      ] as const) {
+        const data = await at(instant, () => getTraineeDashboard(locale));
+        expect(data.today).toBe(today);
+        expect(data.path.steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual(late);
       }
     });
 
@@ -291,7 +355,8 @@ for (const locale of ["en", "ar"] as const) {
       test(`today at ${instant} is ${today} in Riyadh`, async () => {
         const data = await at(instant, () => getTraineeDashboard(locale));
         expect(data.today).toBe(today);
-        expect(data.path.steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual([4]);
+        // The dates are stored: on New Year 2027 none of them has passed yet.
+        expect(data.path.steps.filter((s) => s.isOverdue)).toEqual([]);
       });
     }
   });
@@ -305,11 +370,11 @@ for (const locale of ["en", "ar"] as const) {
       for (const track of tracks) {
         const found = await getTrack(locale, track.id);
         expect(found).toEqual(track);
-        expect(found!.title).toBe(sampleData.tracks.find(({ id }) => id === track.id)!.title[locale]);
+        expect(found!.title).toBe(pickText(sample.paths.find(({ id }) => id === track.id)!.title, locale));
       }
     });
 
-    for (const id of ["", "nope", "company", "Design", "design ", "__proto__", "constructor", "toString"]) {
+    for (const id of ["", "nope", "company", "Design", "design ", "__proto__", "constructor", "toString", "lina-photography", "lina-company"]) {
       test(`getTrack finds nothing for ${JSON.stringify(id)}`, async () => {
         expect(await getTrack(locale, id)).toBeUndefined();
       });
@@ -319,9 +384,9 @@ for (const locale of ["en", "ar"] as const) {
 
 for (const locale of ["en", "ar"] as const) {
   test.describe(`big steps ${locale}`, () => {
-    // Noon in Riyadh.
-    const load = () => at("2027-03-15T09:00:00Z", () => getTraineeDashboard(locale));
-    const big = (id: string, trackId?: string) => at("2027-03-15T09:00:00Z", () => getBigStep(locale, id, trackId));
+    test.beforeEach(({ frozen }) => void frozen);
+    const load = () => at(noon, () => getTraineeDashboard(locale));
+    const big = (id: string, trackId?: string) => at(noon, () => getBigStep(locale, id, trackId));
 
     test("every path has its big steps, dates and one current big step or none", async () => {
       const { path, tracks } = await load();
@@ -374,7 +439,7 @@ for (const locale of ["en", "ar"] as const) {
     });
 
     test("every big step opens with its own feedback and skills", async () => {
-      const { path, tracks, mentorName } = await load();
+      const { path, tracks } = await load();
       const found = [];
       for (const [p, trackId] of [[path, undefined], ...tracks.map((t) => [t, t.id] as const)] as const) {
         for (const bigStep of p.bigSteps) {
@@ -382,7 +447,7 @@ for (const locale of ["en", "ar"] as const) {
           expect(data.bigStep).toEqual(bigStep);
           expect(data.path).toEqual(p);
           found.push([bigStep.id, data.latestFeedback?.date, data.skillGaps.map((s) => s.id)]);
-          if (data.latestFeedback) expect(data.latestFeedback.mentorName).toBe(mentorName);
+          if (data.latestFeedback) expect(data.latestFeedback.mentorName).toBe(khalid[locale]);
         }
       }
       expect(found).toEqual([
@@ -402,21 +467,19 @@ for (const locale of ["en", "ar"] as const) {
       ]);
     });
 
-    test("a returned step is feedback on an official path only", async () => {
-      const comment = { en: "Invented track comment", ar: "تعليق مسار مختلق" };
-      for (const track of sampleData.tracks) {
+    test("a returned step is feedback on an official path only", async ({ frozen }) => {
+      const comment = "Invented track comment";
+      for (const track of (await load()).tracks) {
         const step = track.bigSteps[0].steps[0];
-        const original = step.returned;
-        step.returned = { comment, inDays: 0 };
         try {
+          await frozen.db.query(`UPDATE "Step" SET "status" = 'in_progress' WHERE "id" = $1`, [step.id]);
+          await insert(frozen.db, "StepReview", { stepId: step.id, reviewerId: "khalid", decision: "returned", comment, createdAt: noon });
           const data = (await big(track.bigSteps[0].id, track.id))!;
-          expect(data.latestFeedback?.comment, track.state).toBe(
-            track.state === "official" ? comment[locale] : undefined,
-          );
+          expect(data.latestFeedback?.comment, track.state).toBe(track.state === "official" ? comment : undefined);
           // The step itself still carries the comment for its details panel.
-          expect(data.bigStep.steps[0].returned?.comment).toBe(comment[locale]);
+          expect(data.bigStep.steps[0].returned?.comment).toBe(comment);
         } finally {
-          step.returned = original;
+          await frozen.reseed();
         }
       }
     });
@@ -432,6 +495,9 @@ for (const locale of ["en", "ar"] as const) {
       ["an unknown track", "basics", "nope"],
       ["the main path as a track", "get-ready", "company"],
       ["an empty track id", "basics", ""],
+      ["another trainee's big step", "lina-welcome", undefined],
+      ["another trainee's track", "lina-light", "lina-photography"],
+      ["another trainee's big step under an own track", "lina-light", "design"],
     ] as const) {
       test(`getBigStep finds nothing for ${name}`, async () => {
         expect(await getBigStep(locale, id, trackId)).toBeUndefined();

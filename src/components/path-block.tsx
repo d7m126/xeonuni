@@ -3,6 +3,7 @@ import { useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
 import { BigStepLine } from "@/components/learning-path";
+import { UserText } from "@/components/user-text";
 import { isReturned } from "@/lib/dashboard/progress";
 import type { PathState, PathView } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -102,7 +103,7 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
             : "mt-1 text-xl font-semibold"
         }
       >
-        <bdi>{path.title}</bdi>
+        <UserText>{path.title}</UserText>
       </Heading>
       {path.goal && (
         <p className="mt-2 max-w-2xl leading-relaxed">

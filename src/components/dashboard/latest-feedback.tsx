@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Section } from "@/components/dashboard/section";
+import { UserText } from "@/components/user-text";
 import type { Feedback, PathStep } from "@/lib/dashboard/types";
 
 function Quote({ text, name }: { text: string; name: string }) {
@@ -7,11 +8,11 @@ function Quote({ text, name }: { text: string; name: string }) {
     <figure className="mt-3 border-s-4 border-primary ps-4">
       <blockquote className="text-lg leading-relaxed">
         <p className="whitespace-pre-line">
-          <bdi>{text}</bdi>
+          <UserText>{text}</UserText>
         </p>
       </blockquote>
       <figcaption className="mt-2 text-sm font-semibold">
-        <bdi>{name}</bdi>
+        <UserText>{name}</UserText>
       </figcaption>
     </figure>
   );
@@ -43,7 +44,7 @@ export function LatestFeedback({
         <Section title={t("hintTitle")}>
           {stepTitle && (
             <p className="mt-2 font-semibold">
-              <bdi>{stepTitle}</bdi>
+              <UserText>{stepTitle}</UserText>
             </p>
           )}
           <Quote text={hint.text} name={hint.authorName} />

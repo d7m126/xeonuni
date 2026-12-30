@@ -1,7 +1,7 @@
 // Empties the app's tables and fills them with the invented sample data.
-import { PrismaPg } from "@prisma/adapter-pg";
 import { companyTimeZone } from "../src/config/time-zone";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { createAdapter } from "../src/lib/db-adapter";
 import * as data from "./sample-data";
 
 try {
@@ -48,11 +48,7 @@ const names = ({ en, ar }: data.Text) => ({ nameEn: en, nameAr: ar });
 const titles = ({ en, ar }: data.Text) => ({ titleEn: en, titleAr: ar });
 
 async function main() {
-  const adapter = new PrismaPg({
-    connectionString: localDatabaseUrl(),
-    connectionTimeoutMillis: 5000,
-  });
-  const db = new PrismaClient({ adapter });
+  const db = new PrismaClient({ adapter: createAdapter(localDatabaseUrl()) });
 
   try {
     await db.$transaction(

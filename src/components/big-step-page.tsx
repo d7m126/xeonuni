@@ -4,6 +4,7 @@ import { BackLink } from "@/components/back-link";
 import { isolated } from "@/components/dashboard/isolated";
 import { StepSections } from "@/components/dashboard/step-sections";
 import { LearningPath } from "@/components/learning-path";
+import { UserText } from "@/components/user-text";
 import { useProgressText } from "@/components/path-block";
 import type { getBigStep } from "@/lib/dashboard/get-trainee-dashboard";
 import { formatDate } from "@/lib/format";
@@ -35,7 +36,7 @@ export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }:
           id={titleId}
           className="mt-1 text-3xl leading-tight font-bold sm:text-4xl sm:leading-tight"
         >
-          <bdi>{bigStep.title}</bdi>
+          <UserText>{bigStep.title}</UserText>
         </h1>
         <p className="mt-2 text-muted-foreground">{progressText(bigStep.progress)}</p>
         <LearningPath

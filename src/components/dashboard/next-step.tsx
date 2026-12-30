@@ -2,6 +2,7 @@ import { TriangleAlert, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
 import { Section } from "@/components/dashboard/section";
+import { UserText } from "@/components/user-text";
 import { daysBetween, getStepToDo, isReturned } from "@/lib/dashboard/progress";
 import type { DateString, PathStep } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -35,7 +36,7 @@ export function NextStep({
     <Section title={t("title")} className={className}>
       {current ? (
         <>
-          <p className="mt-2 text-2xl leading-snug font-bold"><bdi>{current.title}</bdi></p>
+          <p className="mt-2 text-2xl leading-snug font-bold"><UserText>{current.title}</UserText></p>
           {current.dueDate && official && (
             <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold">
               <span

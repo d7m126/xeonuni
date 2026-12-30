@@ -14,7 +14,8 @@ async function loadTrack({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const track = await loadTrack(props);
+  const track = await loadTrack(props).catch(() => undefined);
+  // A failed load is left to the page itself; the tab then keeps the app's name.
   // An explicit "title: undefined" would leave the not-found page without a title.
   return track ? { title: track.title } : {};
 }
