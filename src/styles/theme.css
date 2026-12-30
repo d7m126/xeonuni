@@ -1,0 +1,35 @@
+/*
+ * The app's colors and corner roundness. Change them here and every page follows.
+ * Each "-foreground" color is the text shown on top of the color it is named after.
+ */
+:root {
+  --background: #f6f8f7;
+  --foreground: #14282b;
+
+  --card: #ffffff;
+  --card-foreground: #14282b;
+
+  --primary: #0f5c5c;
+  --primary-foreground: #ffffff;
+
+  --secondary: #e3eeec;
+  --secondary-foreground: #14403f;
+
+  --muted: #edf2f0;
+  --muted-foreground: #4d6164;
+
+  --accent: #f6c65b;
+  --accent-foreground: #3b2a00;
+
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+
+  --popover: #ffffff;
+  --popover-foreground: #14282b;
+
+  --border: #d3dedb;
+  --input: #7d9290;
+  --ring: #0f5c5c;
+
+  --radius: 0.75rem;
+}

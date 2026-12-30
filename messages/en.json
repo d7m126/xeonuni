@@ -1,0 +1,39 @@
+{
+  "app": {
+    "name": "Learning Journey",
+    "description": "Plan, follow and improve each trainee's learning.",
+    "skipToContent": "Skip to content"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "home": {
+    "title": "See where your learning stands and what comes next",
+    "intro": "Each trainee follows a clear path of steps, gets feedback from a mentor, and closes the gap between the skills they have and the skills their role needs.",
+    "rolesTitle": "Who it is for",
+    "roles": {
+      "trainee": {
+        "name": "Trainee",
+        "description": "Know what to do next, show your work, get feedback and plan your own learning."
+      },
+      "mentor": {
+        "name": "Mentor",
+        "description": "See who needs help, review work and give feedback."
+      },
+      "admin": {
+        "name": "Admin",
+        "description": "Set up roles, skills and learning paths, and assign mentors."
+      }
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This page doesn't exist, or it has moved.",
+    "home": "Go to the home page"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "The page could not be shown. Please try again.",
+    "retry": "Try again"
+  }
+}
