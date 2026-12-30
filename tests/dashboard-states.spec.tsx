@@ -424,7 +424,7 @@ for (const locale of ["en", "ar"] as const) {
       expect(shown.join("\n")).not.toContain(text.nextStep.targetDate.split("{")[0]);
     });
 
-    // The marks a track's row in the dashboard list can carry: [name, steps, overdue, returned].
+    // The marks a track's card in the dashboard list can carry: [name, steps, overdue, returned].
     const late = step("todo", { id: "late", isOverdue: true });
     const sentBack = step("in_progress", { id: "back", returned });
     const next = step("todo", { id: "next", isCurrent: true });
@@ -437,11 +437,11 @@ for (const locale of ["en", "ar"] as const) {
       ["a returned step now done", [next, step("done", { returned })], false, false],
       ["neither", [next], false, false],
     ] as const) {
-      test(`track row with ${name}`, () => {
+      test(`track card with ${name}`, () => {
         const element = createElement(Tracks, { tracks: [view({ state: "official", steps: [...steps] })] });
         const shown = lines(locale, element);
         const { overdueStep: overdueWord, returnedStep: returnedWord } = text.learningPath;
-        // The row's words speak of a step; the line's own labels are not used here.
+        // The card's words speak of a step; the line's own labels are not used here.
         expect(shown).not.toContain(text.learningPath.overdue);
         expect(shown).not.toContain(text.learningPath.returned);
         expect(shown.filter((line) => line === overdueWord)).toHaveLength(overdue ? 1 : 0);
@@ -453,12 +453,12 @@ for (const locale of ["en", "ar"] as const) {
         for (const icon of icons) expect(icon).toContain('aria-hidden="true"');
         expect(html.includes("lucide-triangle-alert")).toBe(overdue);
         expect(html.includes("lucide-undo-2")).toBe(isBack);
-        // The "current" mark belongs to the line of steps, not to the row.
+        // The "current" mark belongs to the line of steps, not to the card.
         expect(shown).not.toContain(text.learningPath.current);
       });
     }
 
-    test("no sample track's row says overdue or returned", async () => {
+    test("no sample track's card says overdue or returned", async () => {
       const { tracks } = await getTraineeDashboard(locale);
       const shown = lines(locale, createElement(Tracks, { tracks }));
       expect(tracks).toHaveLength(4);
@@ -467,7 +467,7 @@ for (const locale of ["en", "ar"] as const) {
       }
     });
 
-    test("the row's words are these exact ones", () => {
+    test("the card's words are these exact ones", () => {
       const expected = {
         en: ["Overdue step", "Returned step"],
         ar: ["خطوة متأخرة", "خطوة مُعادة إليك"],

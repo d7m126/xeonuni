@@ -11,12 +11,12 @@ function TrackRow({ track }: { track: PathView }) {
   const progressText = useProgressText();
 
   return (
-    <li className="relative flex min-h-11 min-w-0 flex-col items-start gap-1.5 p-4 hover:bg-muted">
+    <li className="relative flex min-h-11 min-w-0 flex-col items-start gap-1.5 rounded-lg border bg-card p-4 text-card-foreground hover:bg-muted">
       <h3 className="text-lg font-semibold">
         {/* The link's ::after covers the row, so the whole row opens the track. */}
         <Link
           href={`/dashboard/tracks/${track.id}`}
-          className="text-primary underline underline-offset-4 after:absolute after:inset-0 focus-visible:outline-hidden focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          className="text-primary underline underline-offset-4 after:absolute after:inset-0 focus-visible:outline-hidden after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
           <bdi>{track.title}</bdi>
         </Link>
@@ -52,7 +52,7 @@ export function Tracks({ tracks, className }: { tracks: PathView[]; className?: 
       {tracks.length === 0 ? (
         <p className="mt-4">{t("none")}</p>
       ) : (
-        <ul className="mt-4 divide-y rounded-lg border bg-card text-card-foreground">
+        <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,14.375rem),1fr))] gap-4">
           {tracks.map((track) => (
             <TrackRow key={track.id} track={track} />
           ))}

@@ -62,7 +62,7 @@ for (const { locale, dir, text, other } of languages) {
         const { done, total } = track.progress;
         const current = track.steps.find((step) => step.isCurrent);
         if (!current) allDone++;
-        // Exactly these lines, so nothing else (goal, who can see it, steps) is in the row.
+        // Exactly these lines, so nothing else (goal, who can see it, steps) is on the card.
         expect((await row.innerText()).split("\n").map((line) => line.trim()).filter(Boolean)).toEqual([
           track.title,
           text.pathBlock.state[track.state].label,
@@ -81,7 +81,7 @@ for (const { locale, dir, text, other } of languages) {
     });
 
     for (const width of [320, undefined]) {
-      test(`the whole row is at least 44px high and opens the track, at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
+      test(`the whole card is at least 44px high and opens the track, at ${width ? `${width}px` : "the project screen size"}`, async ({ page }) => {
         const errors = watchErrors(page);
         if (width) await page.setViewportSize({ width, height: 700 });
         const { tracks } = await load();
@@ -118,13 +118,76 @@ for (const { locale, dir, text, other } of languages) {
           const link = links.nth(index);
           await expect(link).toBeFocused();
           await expect(link).toBeInViewport();
-          // The focus ring goes round the whole row.
+          // The focus ring goes round the whole card.
           expect(await link.evaluate((a) => getComputedStyle(a, "::after").boxShadow)).not.toBe("none");
           await page.keyboard.press("Enter");
           await expect(page).toHaveURL(address(locale, track.id));
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(track.title);
         }
         expect(errors).toEqual([]);
+      });
+    }
+  });
+
+  test.describe(`track cards ${locale}`, () => {
+    const cards = (page: Page) => list(page).getByRole("listitem");
+
+    for (const [width, perRow] of [[1280, 4], [768, 2], [375, 1]]) {
+      test(`${perRow} per row at ${width}px, from the reading start, equal in height`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await open(page, locale);
+        await expect(cards(page)).toHaveCount(4);
+        const boxes = await cards(page).evaluateAll((all) =>
+          all.map((card) => {
+            const { x, y, width, height } = card.getBoundingClientRect();
+            return { x, y, width, height };
+          }),
+        );
+        const rows = new Map<number, typeof boxes>();
+        for (const box of boxes) rows.set(Math.round(box.y), [...(rows.get(Math.round(box.y)) ?? []), box]);
+        expect([...rows.values()].map((row) => row.length)).toEqual(Array(4 / perRow).fill(perRow));
+        for (const row of rows.values()) {
+          for (const box of row) expect(Math.abs(box.height - row[0].height)).toBeLessThanOrEqual(1);
+          // Cards follow each other in the reading direction.
+          const xs = row.map((box) => box.x);
+          expect(xs).toEqual([...xs].sort((a, b) => (dir === "rtl" ? b - a : a - b)));
+        }
+        const around = (await list(page).getByRole("list").boundingBox())!;
+        const first = boxes[0];
+        const fromStart =
+          dir === "rtl" ? around.x + around.width - (first.x + first.width) : first.x - around.x;
+        expect(Math.abs(fromStart)).toBeLessThanOrEqual(1);
+      });
+    }
+
+    /** What sticks out of the page or of its card. */
+    const overflows = async (page: Page) => ({
+      page: Math.max(0, await pageOverflow(page)),
+      cards: await cards(page).evaluateAll((all) =>
+        all.flatMap((card) => {
+          const outer = card.getBoundingClientRect();
+          return [...card.querySelectorAll("*")]
+            .filter((e) => {
+              const box = e.getBoundingClientRect();
+              return box.width > 0 && (box.left < outer.left - 1 || box.right > outer.right + 1);
+            })
+            .map((e) => e.outerHTML.slice(0, 120));
+        }),
+      ),
+    });
+
+    for (const width of [320, 1280]) {
+      test(`nothing overflows at ${width}px, also with a very long unbroken title`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await open(page, locale);
+        await expect(cards(page)).toHaveCount(4);
+        expect(await overflows(page)).toEqual({ page: 0, cards: [] });
+        const long = (locale === "ar" ? "مسار" : "Track").repeat(40);
+        await cards(page).first().getByRole("link").locator("bdi").evaluate((e, text) => {
+          e.textContent = text;
+        }, long);
+        await expect(cards(page).first().getByRole("link")).toHaveText(long);
+        expect(await overflows(page)).toEqual({ page: 0, cards: [] });
       });
     }
   });
