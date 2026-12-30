@@ -13,7 +13,7 @@ export function LatestFeedback({ feedback }: { feedback?: Feedback }) {
       {feedback ? (
         <figure className="mt-3 border-s-4 border-primary ps-4">
           <blockquote className="text-lg leading-relaxed">
-            <p>
+            <p className="whitespace-pre-line">
               <bdi>{feedback.comment}</bdi>
             </p>
           </blockquote>

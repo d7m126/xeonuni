@@ -1,7 +1,7 @@
 // Invented data only, until login and the database exist.
 // Dates are day offsets from today (negative is in the past), so the sample never goes stale.
 import type { Locale } from "@/i18n/routing";
-import type { SkillLevel, StepStatus } from "./types";
+import type { PathKindAndState, SkillLevel, StepStatus } from "./types";
 
 type Text = Record<Locale, string>;
 
@@ -16,9 +16,11 @@ type SampleSkill = {
 type SampleStep = {
   id: string;
   title: Text;
-  description: Text;
-  dueInDays: number;
+  description?: Text;
+  dueInDays?: number;
   status: StepStatus;
+  link?: string;
+  notes?: Text;
   skillId?: string;
   returned?: { comment: Text; inDays: number };
 };
@@ -29,34 +31,29 @@ type SampleFeedback = {
   stepId?: string;
 };
 
-type SampleTrack = {
+export type SamplePath = PathKindAndState & {
   id: string;
-  name: Text;
-  goal: Text;
-  isPublic: boolean;
-  steps: {
-    id: string;
-    title: Text;
-    done: boolean;
-    link?: string;
-    notes?: Text;
-    targetInDays?: number;
-    skillId?: string;
-  }[];
+  title: Text;
+  goal?: Text;
+  weeks?: number;
+  steps: SampleStep[];
 };
 
 export const sampleData: {
   traineeName: Text;
   mentorName: Text;
-  path: { title: Text; weeks: number; steps: SampleStep[] };
+  path: SamplePath;
   skills: SampleSkill[];
   nextCheckInDays: number;
   feedback: SampleFeedback[];
-  tracks: SampleTrack[];
+  tracks: SamplePath[];
 } = {
   traineeName: { en: "Omar Salem", ar: "عمر سالم" },
   mentorName: { en: "Khalid Nasser", ar: "خالد ناصر" },
   path: {
+    id: "company",
+    kind: "company",
+    state: "official",
     title: { en: "Junior web developer", ar: "مطوّر ويب مبتدئ" },
     weeks: 12,
     // In due date order.
@@ -213,96 +210,129 @@ export const sampleData: {
   tracks: [
     {
       id: "design",
-      name: { en: "Interface design basics", ar: "أساسيات تصميم الواجهات" },
+      kind: "self_learning",
+      state: "official",
+      title: { en: "Interface design basics", ar: "أساسيات تصميم الواجهات" },
       goal: {
         en: "Design a simple screen before building it.",
         ar: "أن أصمم شاشة بسيطة قبل برمجتها.",
       },
-      isPublic: true,
       steps: [
         {
           id: "color",
           title: { en: "Learn about color and contrast", ar: "التعرّف على الألوان والتباين" },
-          done: true,
+          status: "done",
           skillId: "accessibility",
         },
         {
           id: "layout",
           title: { en: "Study page layout", ar: "دراسة تخطيط الصفحات" },
-          done: true,
+          status: "waiting_review",
           link: "https://example.com/layout",
         },
         {
           id: "sketch",
           title: { en: "Sketch three screens", ar: "رسم ثلاث شاشات أولية" },
-          done: false,
+          status: "todo",
           notes: {
             en: "Start with the phone size.",
             ar: "ابدأ بمقاس الهاتف.",
           },
-          targetInDays: 7,
+          dueInDays: 7,
         },
         {
           id: "review",
           title: { en: "Ask a colleague for an opinion", ar: "طلب رأي أحد الزملاء" },
-          done: false,
+          status: "todo",
         },
       ],
     },
     {
       id: "speaking",
-      name: { en: "Speaking with confidence", ar: "التحدث بثقة" },
+      kind: "self_learning",
+      state: "private",
+      title: { en: "Speaking with confidence", ar: "التحدث بثقة" },
       goal: {
         en: "Present my work without reading from notes.",
         ar: "أن أعرض عملي دون القراءة من الأوراق.",
       },
-      isPublic: false,
       steps: [
         {
           id: "outline",
           title: { en: "Write a short talk outline", ar: "كتابة مخطط لحديث قصير" },
-          done: true,
+          status: "done",
           skillId: "communication",
         },
         {
           id: "practice",
           title: { en: "Practice and record myself", ar: "التدرّب وتسجيل حديثي" },
-          done: false,
-          targetInDays: 10,
+          status: "todo",
+          dueInDays: 10,
           skillId: "communication",
         },
         {
           id: "present",
           title: { en: "Give a five-minute talk", ar: "تقديم حديث مدته خمس دقائق" },
-          done: false,
-          targetInDays: 30,
+          status: "todo",
+          dueInDays: 30,
         },
       ],
     },
     {
       id: "terminal",
-      name: { en: "Command line basics", ar: "أساسيات سطر الأوامر" },
+      kind: "self_learning",
+      state: "shared",
+      title: { en: "Command line basics", ar: "أساسيات سطر الأوامر" },
       goal: {
         en: "Do my daily tasks from the command line.",
         ar: "أن أنجز مهامي اليومية من سطر الأوامر.",
       },
-      isPublic: true,
       steps: [
         {
           id: "files",
           title: { en: "Move around files and folders", ar: "التنقل بين الملفات والمجلدات" },
-          done: true,
+          status: "done",
           link: "https://example.com/terminal",
         },
         {
           id: "search",
           title: { en: "Search inside files", ar: "البحث داخل الملفات" },
-          done: true,
+          status: "done",
         },
         {
           id: "scripts",
           title: { en: "Run project scripts", ar: "تشغيل أوامر المشروع" },
-          done: true,
+          status: "done",
+        },
+      ],
+    },
+    {
+      id: "testing-habits",
+      kind: "self_learning",
+      state: "waiting_approval",
+      title: { en: "Good testing habits", ar: "عادات الاختبار الجيدة" },
+      goal: {
+        en: "Test my work before I ask for a review.",
+        ar: "أن أختبر عملي قبل أن أطلب مراجعته.",
+      },
+      steps: [
+        {
+          id: "read",
+          title: { en: "Read about kinds of tests", ar: "القراءة عن أنواع الاختبارات" },
+          status: "todo",
+        },
+        {
+          id: "checklist",
+          title: { en: "Write a testing checklist", ar: "إعداد قائمة تحقق للاختبار" },
+          status: "todo",
+          dueInDays: 12,
+        },
+        {
+          id: "apply",
+          title: { en: "Apply the checklist to one page", ar: "تطبيق القائمة على إحدى الصفحات" },
+          status: "todo",
+          dueInDays: 20,
+          skillId: "accessibility",
         },
       ],
     },

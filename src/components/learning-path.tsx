@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, Circle, Hourglass, PencilLine, TriangleAlert, Undo2 } from "lucide-react";
+import {
+  Check,
+  Circle,
+  ExternalLink,
+  Hourglass,
+  PencilLine,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FocusEvent, useEffect, useId, useRef, useState } from "react";
 import { isReturned } from "@/lib/dashboard/progress";
@@ -19,31 +27,44 @@ const statusStyles: Record<StepStatus, { Icon: typeof Check; marker: string }> =
 
 /** A step ready to show. Dates arrive as text, formatted on the server. */
 export type LineStep = Omit<PathStep, "dueDate" | "returned"> & {
-  due: string;
+  due?: string;
   returned?: { comment: string; date: string };
 };
 
-/** The current, overdue and returned labels of a step. */
-function StepFlags({ step, className }: { step: LineStep; className?: string }) {
+/** The current, overdue and returned labels of a step, or of a whole track. */
+export function StepFlags({
+  current,
+  overdue,
+  returned,
+  wholeTrack,
+  className,
+}: {
+  current?: boolean;
+  overdue: boolean;
+  returned: boolean;
+  /** On a track's row the texts name the step, so the whole track does not read as late. */
+  wholeTrack?: boolean;
+  className?: string;
+}) {
   const t = useTranslations("learningPath");
 
   return (
     <span className={cn("flex flex-wrap items-center gap-1 text-xs font-semibold", className)}>
-      {step.isCurrent && (
+      {current && (
         <span className="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">
           {t("current")}
         </span>
       )}
-      {step.isOverdue && (
+      {overdue && (
         <span className="inline-flex items-center gap-1 text-destructive">
           <TriangleAlert aria-hidden className="size-3.5" />
-          {t("overdue")}
+          {t(wholeTrack ? "overdueStep" : "overdue")}
         </span>
       )}
-      {isReturned(step) && (
+      {returned && (
         <span className="inline-flex items-center gap-1">
           <Undo2 aria-hidden className="size-3.5 rtl:-scale-x-100" />
-          {t("returned")}
+          {t(wholeTrack ? "returnedStep" : "returned")}
         </span>
       )}
     </span>
@@ -51,7 +72,22 @@ function StepFlags({ step, className }: { step: LineStep; className?: string }) 
 }
 
 /** One connected line of steps, with the selected step's details below it. */
-export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelledBy: string }) {
+export function LearningPath({
+  steps,
+  labelledBy,
+  official,
+  openFallback,
+  headingLevel,
+}: {
+  steps: LineStep[];
+  labelledBy: string;
+  /** An unofficial path has target dates, not due dates. */
+  official: boolean;
+  /** Whether to open a step from the start even when none is current. */
+  openFallback: boolean;
+  /** The heading level of the details panel. */
+  headingLevel: 2 | 3;
+}) {
   const t = useTranslations("learningPath");
   const id = useId();
   const panelId = `${id}-panel`;
@@ -61,8 +97,14 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
     steps.find((step) => step.isCurrent) ??
     steps.find((step) => step.status !== "done") ??
     steps.at(-1);
-  const [selectedId, setSelectedId] = useState(initial?.id);
-  const selected = steps.find((step) => step.id === selectedId) ?? initial;
+  const [selectedId, setSelectedId] = useState(
+    openFallback ? initial?.id : steps.find((step) => step.isCurrent)?.id,
+  );
+  const selected = steps.find((step) => step.id === selectedId);
+  const link = selected?.link?.trim();
+  const dueLabel = t(official ? "due" : "target");
+  const Heading = `h${headingLevel}` as const;
+  const Subheading = `h${headingLevel + 1}` as "h3" | "h4";
 
   const scroller = useRef<HTMLDivElement>(null);
   const initialButton = useRef<HTMLButtonElement>(null);
@@ -101,7 +143,10 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
     });
   }, []);
 
-  if (!selected) return <p className="mt-6 text-muted-foreground">{t("empty")}</p>;
+  if (steps.length === 0) return <p className="mt-6 text-muted-foreground">{t("empty")}</p>;
+
+  // The line and the open panel read as one shape, unless a scrollbar sits between them.
+  const joined = selected !== undefined && !overflows;
 
   return (
     <div className="mt-6">
@@ -110,13 +155,14 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
         ref={scroller}
         className={cn(
           "relative z-10 overflow-x-auto [scrollbar-width:thin]",
-          overflows ? "mb-2" : "-mb-0.5 forced-colors:mb-0",
+          joined && "-mb-0.5 forced-colors:mb-0",
+          selected && overflows && "mb-2",
         )}
       >
         <ol aria-labelledby={labelledBy} className="flex">
           {steps.map((step, index) => {
             const { Icon, marker } = statusStyles[step.status];
-            const isSelected = step.id === selected.id;
+            const isSelected = step.id === selected?.id;
             const isDone = step.status === "done";
             // A stretch of the line is completed when the steps at both of its ends are done.
             const halves = [
@@ -147,14 +193,14 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
                 <button
                   ref={step.id === initial?.id ? initialButton : undefined}
                   type="button"
-                  aria-pressed={isSelected}
-                  aria-controls={panelId}
+                  aria-expanded={isSelected}
+                  aria-controls={isSelected ? panelId : undefined}
                   aria-current={step.isCurrent ? "step" : undefined}
-                  onClick={() => setSelectedId(step.id)}
+                  onClick={() => setSelectedId(isSelected ? undefined : step.id)}
                   onFocus={revealFocused}
                   className={cn(
                     "flex min-h-11 w-full cursor-pointer flex-col items-center gap-1 border-2 px-1.5 pt-2 pb-3 text-center transition-colors focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-6",
-                    overflows ? "rounded-lg" : "rounded-t-lg border-b-0",
+                    joined ? "rounded-t-lg border-b-0" : "rounded-lg",
                     isSelected
                       ? "border-primary bg-card forced-colors:border-[Highlight]"
                       : "border-transparent hover:bg-muted forced-colors:border-[Canvas]",
@@ -182,11 +228,18 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
                   <span className="text-xs text-muted-foreground">
                     {t(`status.${step.status}`)}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    <span className="sr-only">{t("due")} </span>
-                    {step.due}
-                  </span>
-                  <StepFlags step={step} className="flex-col" />
+                  {step.due && (
+                    <span className="text-xs text-muted-foreground">
+                      <span className="sr-only">{dueLabel} </span>
+                      {step.due}
+                    </span>
+                  )}
+                  <StepFlags
+                    current={step.isCurrent}
+                    overdue={step.isOverdue}
+                    returned={isReturned(step)}
+                    className="flex-col"
+                  />
                 </button>
               </li>
             );
@@ -194,41 +247,76 @@ export function LearningPath({ steps, labelledBy }: { steps: LineStep[]; labelle
         </ol>
       </div>
 
-      <div
-        id={panelId}
-        role="region"
-        aria-labelledby={titleId}
-        className="rounded-lg border-2 border-primary bg-card p-5 text-card-foreground"
-      >
-        <h3 id={titleId} className="text-lg font-semibold">
-          <bdi>{selected.title}</bdi>
-        </h3>
-        <StepFlags step={selected} className="mt-2 gap-3 empty:hidden" />
-        <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
-          {[
-            { label: t("statusLabel"), value: t(`status.${selected.status}`) },
-            { label: t("due"), value: selected.due },
-            ...(selected.skill ? [{ label: t("skill"), value: <bdi>{selected.skill}</bdi> }] : []),
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-4 max-w-2xl leading-relaxed">
-          <bdi>{selected.description}</bdi>
-        </p>
-        {selected.returned && (
-          <div className="mt-4 max-w-2xl rounded-md bg-muted p-4">
-            <h4 className="font-semibold">{t("mentorComment")}</h4>
-            <p className="text-sm text-muted-foreground">
-              {selected.returned.date}
+      {selected && (
+        <div
+          id={panelId}
+          role="region"
+          aria-labelledby={titleId}
+          className="rounded-lg border-2 border-primary bg-card p-5 text-card-foreground"
+        >
+          <Heading id={titleId} className="text-lg font-semibold">
+            <bdi>{selected.title}</bdi>
+          </Heading>
+          <StepFlags
+            current={selected.isCurrent}
+            overdue={selected.isOverdue}
+            returned={isReturned(selected)}
+            className="mt-2 gap-3 empty:hidden"
+          />
+          <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+            {[
+              { label: t("statusLabel"), value: t(`status.${selected.status}`) },
+              ...(selected.due ? [{ label: dueLabel, value: selected.due }] : []),
+              ...(selected.skill ? [{ label: t("skill"), value: <bdi>{selected.skill}</bdi> }] : []),
+            ].map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {selected.description && (
+            <p className="mt-4 max-w-2xl leading-relaxed whitespace-pre-line">
+              <bdi>{selected.description}</bdi>
             </p>
-            <p className="mt-2 leading-relaxed"><bdi>{selected.returned.comment}</bdi></p>
-          </div>
-        )}
-      </div>
+          )}
+          {selected.notes && (
+            <div className="mt-4 max-w-2xl">
+              <p className="text-sm text-muted-foreground">{t("notes")}</p>
+              <p className="leading-relaxed whitespace-pre-line">
+                <bdi>{selected.notes}</bdi>
+              </p>
+            </div>
+          )}
+          {/* Only web addresses become links: anything else could run code, so it stays text. */}
+          {link && (
+            <p className="mt-4">
+              {/^https?:\/\//i.test(link) ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-primary underline underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
+                >
+                  <ExternalLink aria-hidden className="size-4 shrink-0 rtl:-scale-x-100" />
+                  {t("link")}
+                </a>
+              ) : (
+                <bdi>{link}</bdi>
+              )}
+            </p>
+          )}
+          {selected.returned && (
+            <div className="mt-4 max-w-2xl rounded-md bg-muted p-4">
+              <Subheading className="font-semibold">{t("mentorComment")}</Subheading>
+              <p className="text-sm text-muted-foreground">
+                {selected.returned.date}
+              </p>
+              <p className="mt-2 leading-relaxed whitespace-pre-line"><bdi>{selected.returned.comment}</bdi></p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

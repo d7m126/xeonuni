@@ -39,9 +39,44 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "companyPath": "Company path",
     "weeks": "{count, plural, one {{number} week} other {{number} weeks}}",
     "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done"
+  },
+  "pathBlock": {
+    "kind": {
+      "company": "Company path",
+      "shared_plan": "Shared plan",
+      "self_learning": "Self-learning track"
+    },
+    "state": {
+      "private": {
+        "label": "Private",
+        "who": "Only you can see it."
+      },
+      "shared": {
+        "label": "Shared",
+        "who": "Your mentor and the admin can see it and comment, but not change it. It is not official."
+      },
+      "waiting_approval": {
+        "label": "Waiting for approval",
+        "who": "Your mentor and the admin can see it. It is not official until one of them approves it."
+      },
+      "official": {
+        "label": "Official",
+        "who": "Your mentor and the admin can see it."
+      }
+    },
+    "sharedPlanState": {
+      "waiting_approval": {
+        "label": "Waiting for approval",
+        "who": "Your mentor and the admin can see it. It is not official until one of them approves it."
+      },
+      "official": {
+        "label": "Official",
+        "who": "Your mentor and the admin can see it."
+      }
+    },
+    "approvedTrack": "Approved. Your mentor and the admin supervise it, and the company counts it."
   },
   "learningPath": {
     "empty": "No steps yet.",
@@ -57,7 +92,12 @@
       "in_progress": "In progress",
       "waiting_review": "Waiting for review",
       "done": "Done"
-    }
+    },
+    "target": "Target date",
+    "notes": "Notes",
+    "link": "Open the step's link (opens in a new tab)",
+    "overdueStep": "Overdue step",
+    "returnedStep": "Returned step"
   },
   "nextStep": {
     "title": "Next step",
@@ -68,7 +108,8 @@
     "allDone": "You have finished all the steps.",
     "waiting": "Nothing to do on the path right now. Your work is waiting for review.",
     "returned": "Your mentor returned “{title}”. It needs your changes.",
-    "returnedCurrent": "Your mentor returned this step. It needs your changes."
+    "returnedCurrent": "Your mentor returned this step. It needs your changes.",
+    "targetDate": "Target date: {date}"
   },
   "checkIn": {
     "title": "Next check-in",
@@ -92,18 +133,10 @@
   },
   "tracks": {
     "title": "My self-learning tracks",
-    "intro": "These are your own. They are separate from the company path and never count for or against it.",
+    "intro": "You create these yourself. Their progress is shown separately from the company path.",
     "next": "Next: {title}",
-    "target": "Target date: {date}",
     "allDone": "All steps done",
     "none": "You have no self-learning tracks yet.",
-    "public": {
-      "label": "Public",
-      "who": "Your mentor and the admin can see this"
-    },
-    "private": {
-      "label": "Private",
-      "who": "Only you can see this"
-    }
+    "back": "Back to dashboard"
   }
 }

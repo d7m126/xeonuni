@@ -1,28 +1,35 @@
 import { expect, test } from "@playwright/test";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { getTraineeDashboard, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
 import {
   getCurrentStep,
-  getNextTrackStep,
+  getProgress,
   getSkillGaps,
-  getTrackProgress,
   isOverdue,
 } from "../src/lib/dashboard/progress";
-import type { SkillLevel, StepStatus, TraineeDashboard } from "../src/lib/dashboard/types";
+import { sampleData } from "../src/lib/dashboard/sample-data";
+import type { PathState, SkillLevel, StepStatus, TraineeDashboard } from "../src/lib/dashboard/types";
 
 // No browser needed, so run once instead of once per screen size.
 test.skip(({ isMobile }) => isMobile, "data rules do not depend on the screen size");
 
 const statuses: StepStatus[] = ["todo", "in_progress", "waiting_review", "done"];
+const states: PathState[] = ["private", "shared", "waiting_approval", "official"];
 
 test.describe("overdue", () => {
   const today = "2027-01-01";
   const days = { yesterday: "2026-12-31", today, tomorrow: "2027-01-02" };
 
-  for (const status of statuses) {
-    for (const [day, dueDate] of Object.entries(days)) {
-      const expected = day === "yesterday" && (status === "todo" || status === "in_progress");
-      test(`${status} step due ${day} is ${expected ? "" : "not "}overdue`, () => {
-        expect(isOverdue({ status, dueDate }, today)).toBe(expected);
+  for (const state of states) {
+    for (const status of statuses) {
+      for (const [day, dueDate] of Object.entries(days)) {
+        const expected =
+          state === "official" && day === "yesterday" && (status === "todo" || status === "in_progress");
+        test(`${state} ${status} step due ${day} is ${expected ? "" : "not "}overdue`, () => {
+          expect(isOverdue({ status, dueDate }, today, state)).toBe(expected);
+        });
+      }
+      test(`${state} ${status} step without a date is not overdue`, () => {
+        expect(isOverdue({ status }, today, state)).toBe(false);
       });
     }
   }
@@ -47,17 +54,18 @@ test("skill gaps keep only skills below the required level, largest first", () =
   expect(getSkillGaps([])).toEqual([]);
 });
 
-test("track progress and next step", () => {
-  const track = (...list: boolean[]) => list.map((done, id) => ({ id, done }));
+test("path progress and next step", () => {
+  const path = (...list: StepStatus[]) => list.map((status, id) => ({ id, status }));
   const cases = [
-    { steps: track(true, false, true, false), done: 2, next: 1 },
-    { steps: track(false, false), done: 0, next: 0 },
-    { steps: track(true, true), done: 2, next: undefined },
-    { steps: track(), done: 0, next: undefined },
+    { steps: path("done", "todo", "done", "todo"), done: 2, next: 1 },
+    { steps: path("todo", "todo"), done: 0, next: 0 },
+    { steps: path("done", "done"), done: 2, next: undefined },
+    { steps: path("done", "waiting_review"), done: 1, next: undefined },
+    { steps: path(), done: 0, next: undefined },
   ];
   for (const { steps, done, next } of cases) {
-    expect(getTrackProgress(steps)).toEqual({ done, total: steps.length });
-    expect(getNextTrackStep(steps)?.id).toBe(next);
+    expect(getProgress(steps)).toEqual({ done, total: steps.length });
+    expect(getCurrentStep(steps)?.id).toBe(next);
   }
 });
 
@@ -80,13 +88,15 @@ function texts(data: TraineeDashboard) {
   return [
     data.traineeName,
     data.mentorName,
-    data.path.title,
-    ...data.path.steps.flatMap((s) => [s.title, s.description, s.skill, s.returned?.comment]),
+    ...[data.path, ...data.tracks].flatMap((p) => [
+      p.title,
+      p.goal,
+      ...p.steps.flatMap((s) => [s.title, s.description, s.notes, s.skill, s.returned?.comment]),
+    ]),
     ...data.skillGaps.map((s) => s.name),
     data.latestFeedback?.comment,
     data.latestFeedback?.mentorName,
     data.latestFeedback?.stepTitle,
-    ...data.tracks.flatMap((t) => [t.name, t.goal, ...t.steps.flatMap((s) => [s.title, s.notes, s.skill])]),
   ].filter((text) => text !== undefined);
 }
 
@@ -108,7 +118,7 @@ for (const locale of ["en", "ar"] as const) {
       expect(steps.some((s) => s.returned?.comment.trim())).toBe(true);
     });
 
-    test("has 3 skill gaps, the newest feedback and both kinds of track", async () => {
+    test("has 3 skill gaps, the newest feedback and a track in each state", async () => {
       const data = await load();
       expect(data.skillGaps.map((s) => s.id)).toEqual(["accessibility", "css", "typescript"]);
 
@@ -121,11 +131,68 @@ for (const locale of ["en", "ar"] as const) {
       });
       expect(data.latestFeedback?.date).toBe("2027-03-14");
 
-      expect(new Set(data.tracks.map((t) => t.isPublic))).toEqual(new Set([true, false]));
-      for (const track of data.tracks) {
-        expect(track.progress).toEqual(getTrackProgress(track.steps));
-        expect(track.nextStep).toEqual(getNextTrackStep(track.steps));
+      expect([data.path.kind, data.path.state]).toEqual(["company", "official"]);
+      expect(data.tracks).toHaveLength(4);
+      expect(data.tracks.map((t) => t.kind)).toEqual(Array(4).fill("self_learning"));
+      expect(data.tracks.map((t) => t.state).sort()).toEqual([...states].sort());
+      const paths = [data.path, ...data.tracks];
+      expect(new Set(paths.map((p) => p.id)).size).toBe(5);
+      for (const path of paths) {
+        expect(path.progress).toEqual(getProgress(path.steps));
+        const current = getCurrentStep(path.steps);
+        expect(path.steps.filter((s) => s.isCurrent).map((s) => s.id)).toEqual(current ? [current.id] : []);
+        expect(new Set(path.steps.map((s) => s.id)).size).toBe(path.steps.length);
       }
+    });
+
+    test("only an official path has overdue steps, even when every date is past", async () => {
+      const samples = sampleData.tracks.flatMap((t) => t.steps);
+      const before = samples.map((s) => s.dueInDays);
+      samples.forEach((s) => (s.dueInDays = -5));
+      try {
+        const { tracks } = await load();
+        for (const track of tracks) {
+          expect(track.steps.map((s) => s.dueDate)).toEqual(track.steps.map(() => "2027-03-10"));
+          expect(
+            track.steps.filter((s) => s.isOverdue).map((s) => s.id),
+            track.state,
+          ).toEqual(
+            track.state === "official"
+              ? track.steps.filter((s) => s.status === "todo" || s.status === "in_progress").map((s) => s.id)
+              : [],
+          );
+        }
+        expect(tracks.find((t) => t.state === "official")!.steps.some((s) => s.isOverdue)).toBe(true);
+      } finally {
+        samples.forEach((s, i) => (s.dueInDays = before[i]));
+      }
+    });
+
+    test("latest feedback takes a newer returned step from an official track, never an unofficial one", async () => {
+      const before = await load();
+      const comment = { en: "Invented newer comment", ar: "تعليق أحدث مختلق" };
+      for (const track of sampleData.tracks) {
+        const step = track.steps[0];
+        const original = step.returned;
+        // Today, so newer than every other comment.
+        step.returned = { comment, inDays: 0 };
+        try {
+          const { latestFeedback } = await load();
+          expect(latestFeedback, track.state).toEqual(
+            track.state === "official"
+              ? {
+                  comment: comment[locale],
+                  date: "2027-03-15",
+                  mentorName: before.mentorName,
+                  stepTitle: step.title[locale],
+                }
+              : before.latestFeedback,
+          );
+        } finally {
+          step.returned = original;
+        }
+      }
+      expect((await load()).latestFeedback).toEqual(before.latestFeedback);
     });
 
     test("has no empty text, and is in the right language", async () => {
@@ -145,6 +212,26 @@ for (const locale of ["en", "ar"] as const) {
         const data = await at(instant, () => getTraineeDashboard(locale));
         expect(data.today).toBe(today);
         expect(data.path.steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual([4]);
+      });
+    }
+  });
+}
+
+for (const locale of ["en", "ar"] as const) {
+  test.describe(`one track ${locale}`, () => {
+    test("getTrack returns the matching track in the asked language", async () => {
+      const { tracks } = await getTraineeDashboard(locale);
+      expect(tracks.map((track) => track.id)).toEqual(["design", "speaking", "terminal", "testing-habits"]);
+      for (const track of tracks) {
+        const found = await getTrack(locale, track.id);
+        expect(found).toEqual(track);
+        expect(found!.title).toBe(sampleData.tracks.find(({ id }) => id === track.id)!.title[locale]);
+      }
+    });
+
+    for (const id of ["", "nope", "company", "Design", "design ", "__proto__", "constructor", "toString"]) {
+      test(`getTrack finds nothing for ${JSON.stringify(id)}`, async () => {
+        expect(await getTrack(locale, id)).toBeUndefined();
       });
     }
   });

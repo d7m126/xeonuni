@@ -13,17 +13,39 @@ export type MentorComment = {
   date: DateString;
 };
 
+export type PathState = "private" | "shared" | "waiting_approval" | "official";
+
+/** Who controls a path (the company path, a shared plan or the trainee's own track) and its state. */
+export type PathKindAndState =
+  | { kind: "company"; state: "official" }
+  | { kind: "shared_plan"; state: "waiting_approval" | "official" }
+  | { kind: "self_learning"; state: PathState };
+
+export type PathKind = PathKindAndState["kind"];
+
 export type PathStep = {
   id: string;
   title: string;
-  description: string;
-  dueDate: DateString;
+  description?: string;
+  /** Before a path is official this is only the trainee's own aim. */
+  dueDate?: DateString;
   status: StepStatus;
+  link?: string;
+  notes?: string;
   skill?: string;
   /** The mentor's comment on a step they sent back. */
   returned?: MentorComment;
   isOverdue: boolean;
   isCurrent: boolean;
+};
+
+export type PathView = PathKindAndState & {
+  id: string;
+  title: string;
+  goal?: string;
+  weeks?: number;
+  steps: PathStep[];
+  progress: { done: number; total: number };
 };
 
 export type SkillRating = {
@@ -39,38 +61,13 @@ export type Feedback = MentorComment & {
   stepTitle?: string;
 };
 
-export type TrackStep = {
-  id: string;
-  title: string;
-  done: boolean;
-  link?: string;
-  notes?: string;
-  targetDate?: DateString;
-  skill?: string;
-};
-
-export type Track = {
-  id: string;
-  name: string;
-  goal: string;
-  isPublic: boolean;
-  steps: TrackStep[];
-  progress: { done: number; total: number };
-  /** Missing when every step is done. */
-  nextStep?: TrackStep;
-};
-
 export type TraineeDashboard = {
   today: DateString;
   traineeName: string;
   mentorName: string;
-  path: {
-    title: string;
-    weeks: number;
-    steps: PathStep[];
-  };
+  path: PathView;
   skillGaps: SkillRating[];
   nextCheckIn?: DateString;
   latestFeedback?: Feedback;
-  tracks: Track[];
+  tracks: PathView[];
 };

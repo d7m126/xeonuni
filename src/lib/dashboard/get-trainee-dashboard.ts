@@ -2,13 +2,12 @@ import { companyTimeZone } from "@/config/time-zone";
 import type { Locale } from "@/i18n/routing";
 import {
   getCurrentStep,
-  getNextTrackStep,
+  getProgress,
   getSkillGaps,
-  getTrackProgress,
   isOverdue,
 } from "./progress";
-import { sampleData } from "./sample-data";
-import type { DateString, Feedback, TraineeDashboard } from "./types";
+import { sampleData, type SamplePath } from "./sample-data";
+import type { DateString, Feedback, PathView, TraineeDashboard } from "./types";
 
 function getToday(): DateString {
   const parts = new Intl.DateTimeFormat("en", {
@@ -27,30 +26,53 @@ function addDays(date: DateString, days: number): DateString {
   return result.toISOString().slice(0, 10);
 }
 
+function skillName(id: string | undefined, locale: Locale) {
+  return sampleData.skills.find((skill) => skill.id === id)?.name[locale];
+}
+
+function toPathView(
+  { id, title, goal, weeks, steps, ...kindAndState }: SamplePath,
+  locale: Locale,
+  today: DateString,
+): PathView {
+  const currentStep = getCurrentStep(steps);
+  return {
+    ...kindAndState,
+    id,
+    title: title[locale],
+    goal: goal?.[locale],
+    weeks,
+    steps: steps.map(({ dueInDays, skillId, returned, ...step }) => {
+      const dueDate = dueInDays === undefined ? undefined : addDays(today, dueInDays);
+      return {
+        id: step.id,
+        title: step.title[locale],
+        description: step.description?.[locale],
+        dueDate,
+        status: step.status,
+        link: step.link,
+        notes: step.notes?.[locale],
+        skill: skillName(skillId, locale),
+        returned: returned && {
+          comment: returned.comment[locale],
+          date: addDays(today, returned.inDays),
+        },
+        isOverdue: isOverdue({ dueDate, status: step.status }, today, kindAndState.state),
+        isCurrent: step.id === currentStep?.id,
+      };
+    }),
+    progress: getProgress(steps),
+  };
+}
+
 /** The only way pages get dashboard data. It serves the sample data until the database exists. */
 export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashboard> {
   const { traineeName, mentorName, path, skills, nextCheckInDays, feedback, tracks } = sampleData;
   const today = getToday();
-  const skillName = (id?: string) => skills.find((skill) => skill.id === id)?.name[locale];
-  const currentStep = getCurrentStep(path.steps);
 
-  const steps = path.steps.map(({ id, title, description, dueInDays, status, skillId, returned }) => {
-    const dueDate = addDays(today, dueInDays);
-    return {
-      id,
-      title: title[locale],
-      description: description[locale],
-      dueDate,
-      status,
-      skill: skillName(skillId),
-      returned: returned && {
-        comment: returned.comment[locale],
-        date: addDays(today, returned.inDays),
-      },
-      isOverdue: isOverdue({ dueDate, status }, today),
-      isCurrent: id === currentStep?.id,
-    };
-  });
+  const companyPath = toPathView(path, locale, today);
+  const trackViews = tracks.map((track) => toPathView(track, locale, today));
+  const officialPaths = [companyPath, ...trackViews.filter((track) => track.state === "official")];
 
   // Comments on returned steps are mentor feedback too.
   const comments: Feedback[] = [
@@ -58,42 +80,30 @@ export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashbo
       comment: comment[locale],
       date: addDays(today, inDays),
       mentorName: mentorName[locale],
-      stepTitle: steps.find((step) => step.id === stepId)?.title,
+      stepTitle: companyPath.steps.find((step) => step.id === stepId)?.title,
     })),
-    ...steps.flatMap(({ title, returned }) =>
-      returned ? [{ ...returned, mentorName: mentorName[locale], stepTitle: title }] : [],
-    ),
+    ...officialPaths
+      .flatMap((official) => official.steps)
+      .flatMap(({ title, returned }) =>
+        returned ? [{ ...returned, mentorName: mentorName[locale], stepTitle: title }] : [],
+      ),
   ];
 
   return {
     today,
     traineeName: traineeName[locale],
     mentorName: mentorName[locale],
-    path: { title: path.title[locale], weeks: path.weeks, steps },
+    path: companyPath,
     skillGaps: getSkillGaps(skills).map((skill) => ({ ...skill, name: skill.name[locale] })),
     nextCheckIn: addDays(today, nextCheckInDays),
     latestFeedback: comments.sort((a, b) => b.date.localeCompare(a.date))[0],
-    tracks: tracks.map((track) => {
-      const trackSteps = track.steps.map(
-        ({ id, title, done, link, notes, targetInDays, skillId }) => ({
-          id,
-          title: title[locale],
-          done,
-          link,
-          notes: notes?.[locale],
-          targetDate: targetInDays === undefined ? undefined : addDays(today, targetInDays),
-          skill: skillName(skillId),
-        }),
-      );
-      return {
-        id: track.id,
-        name: track.name[locale],
-        goal: track.goal[locale],
-        isPublic: track.isPublic,
-        steps: trackSteps,
-        progress: getTrackProgress(trackSteps),
-        nextStep: getNextTrackStep(trackSteps),
-      };
-    }),
+    tracks: trackViews,
   };
+}
+
+/** One of the current trainee's self-learning tracks, or undefined when they have no such track. */
+export async function getTrack(locale: Locale, trackId: string): Promise<PathView | undefined> {
+  // Build step 4 adds the access check here, so a private track never reaches anyone else.
+  const track = sampleData.tracks.find(({ id }) => id === trackId);
+  return track && toPathView(track, locale, getToday());
 }

@@ -1,5 +1,5 @@
 // Pure rules for the dashboard. Keep this file free of Next.js imports so tests can use it directly.
-import type { DateString, SkillLevel, StepStatus } from "./types";
+import type { DateString, PathState, SkillLevel, StepStatus } from "./types";
 
 /** A step the trainee still has to work on. A submitted step waits on the mentor instead. */
 function isOpen(status: StepStatus) {
@@ -11,7 +11,13 @@ export function isReturned(step: { status: StepStatus; returned?: unknown }) {
   return step.returned !== undefined && isOpen(step.status);
 }
 
-export function isOverdue(step: { dueDate: DateString; status: StepStatus }, today: DateString) {
+/** Only an official path has overdue steps. */
+export function isOverdue(
+  step: { dueDate?: DateString; status: StepStatus },
+  today: DateString,
+  state: PathState,
+) {
+  if (state !== "official" || step.dueDate === undefined) return false;
   // "YYYY-MM-DD" strings sort in date order.
   return isOpen(step.status) && step.dueDate < today;
 }
@@ -29,12 +35,8 @@ export function getSkillGaps<T extends { requiredLevel: SkillLevel; mentorRating
   return skills.filter((skill) => gap(skill) > 0).sort((a, b) => gap(b) - gap(a));
 }
 
-export function getTrackProgress(steps: readonly { done: boolean }[]) {
-  return { done: steps.filter((step) => step.done).length, total: steps.length };
-}
-
-export function getNextTrackStep<T extends { done: boolean }>(steps: readonly T[]) {
-  return steps.find((step) => !step.done);
+export function getProgress(steps: readonly { status: StepStatus }[]) {
+  return { done: steps.filter((step) => step.status === "done").length, total: steps.length };
 }
 
 /** Whole calendar days from one date to another: negative when the other date is earlier. */
