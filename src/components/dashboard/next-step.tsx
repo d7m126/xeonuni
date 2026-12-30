@@ -2,26 +2,33 @@ import { TriangleAlert, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
 import { Section } from "@/components/dashboard/section";
-import { daysBetween, isReturned } from "@/lib/dashboard/progress";
+import { daysBetween, getStepToDo, isReturned } from "@/lib/dashboard/progress";
 import type { DateString, PathStep } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** What the trainee should do now. The path above has the step's full details. */
 export function NextStep({
   steps,
   today,
+  official,
+  inBigStep,
   className,
 }: {
   steps: PathStep[];
   today: DateString;
+  /** An unofficial path has only a target date: nothing on it is ever late. */
+  official: boolean;
+  /** The steps are one big step's, not the whole path's. */
+  inBigStep?: boolean;
   className?: string;
 }) {
   const t = useTranslations("nextStep");
   const tPath = useTranslations("learningPath");
   const locale = useLocale();
-  const current = steps.find((step) => step.isCurrent);
+  const current = getStepToDo(steps);
   const returned = steps.filter(isReturned);
-  const days = current ? daysBetween(today, current.dueDate) : 0;
+  const days = current?.dueDate ? daysBetween(today, current.dueDate) : 0;
   const count = Math.abs(days);
 
   return (
@@ -29,22 +36,24 @@ export function NextStep({
       {current ? (
         <>
           <p className="mt-2 text-2xl leading-snug font-bold"><bdi>{current.title}</bdi></p>
-          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {current.isOverdue && (
-              <span className="inline-flex items-center gap-1 font-semibold text-destructive">
-                <TriangleAlert aria-hidden className="size-4" />
-                {tPath("overdue")}
+          {current.dueDate && official && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-semibold">
+              <span
+                className={cn("inline-flex items-center gap-1", current.isOverdue && "text-destructive")}
+              >
+                {current.isOverdue && <TriangleAlert aria-hidden className="size-4" />}
+                {days === 0
+                  ? t("today")
+                  : t(days < 0 ? "late" : "dueIn", { count, number: formatNumber(count, locale) })}
               </span>
-            )}
-            <span className="font-semibold">
-              {days === 0
-                ? t("today")
-                : t(days < 0 ? "late" : "dueIn", { count, number: formatNumber(count, locale) })}
-            </span>
-            <span className="text-muted-foreground">
-              {t("dueDate", { date: formatDate(current.dueDate, locale) })}
-            </span>
-          </p>
+              <span>{t("dueDate", { date: formatDate(current.dueDate, locale) })}</span>
+            </p>
+          )}
+          {current.dueDate && !official && (
+            <p className="mt-3 text-muted-foreground">
+              {t("targetDate", { date: formatDate(current.dueDate, locale) })}
+            </p>
+          )}
         </>
       ) : (
         <p className="mt-2">
@@ -52,14 +61,14 @@ export function NextStep({
             ? tPath("empty")
             : steps.every((step) => step.status === "done")
               ? t("allDone")
-              : t("waiting")}
+              : t(inBigStep ? "waitingBigStep" : "waiting")}
         </p>
       )}
       {returned.map((step) => (
         <p key={step.id} className="mt-3 flex gap-2">
           <Undo2 aria-hidden className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
           <span>
-            {step.isCurrent
+            {step === current
               ? t("returnedCurrent")
               : t.rich("returned", { title: isolated(step.title) })}
           </span>

@@ -5,25 +5,63 @@ export type DateString = string;
 
 export type StepStatus = "todo" | "in_progress" | "waiting_review" | "done";
 
-/** A skill level, from 1 to 5. */
-export type SkillLevel = 1 | 2 | 3 | 4 | 5;
+/** A skill level, from 1 (low) to 3 (high). */
+export type SkillLevel = 1 | 2 | 3;
 
 export type MentorComment = {
   comment: string;
   date: DateString;
 };
 
+export type PathState = "private" | "shared" | "waiting_approval" | "official";
+
+/** Who controls a path (the company path, a shared plan or the trainee's own track) and its state. */
+export type PathKindAndState =
+  | { kind: "company"; state: "official" }
+  | { kind: "shared_plan"; state: "waiting_approval" | "official" }
+  | { kind: "self_learning"; state: PathState };
+
+export type PathKind = PathKindAndState["kind"];
+
 export type PathStep = {
   id: string;
   title: string;
-  description: string;
-  dueDate: DateString;
+  description?: string;
+  /** Before a path is official this is only the trainee's own aim. */
+  dueDate?: DateString;
   status: StepStatus;
+  link?: string;
+  notes?: string;
   skill?: string;
   /** The mentor's comment on a step they sent back. */
   returned?: MentorComment;
+  /** Written by the mentor or the admin. */
+  hint?: { text: string; authorName: string };
   isOverdue: boolean;
   isCurrent: boolean;
+};
+
+export type BigStep = {
+  id: string;
+  title: string;
+  steps: PathStep[];
+  status: StepStatus;
+  progress: { done: number; total: number };
+  /** Whether it holds the path's current step. */
+  isCurrent: boolean;
+  startDate?: DateString;
+  endDate?: DateString;
+};
+
+export type PathView = PathKindAndState & {
+  id: string;
+  title: string;
+  goal?: string;
+  startDate?: DateString;
+  bigSteps: BigStep[];
+  /** Every step of every big step, in path order. */
+  steps: PathStep[];
+  progress: { done: number; total: number };
 };
 
 export type SkillRating = {
@@ -36,41 +74,14 @@ export type SkillRating = {
 
 export type Feedback = MentorComment & {
   mentorName: string;
-  stepTitle?: string;
-};
-
-export type TrackStep = {
-  id: string;
-  title: string;
-  done: boolean;
-  link?: string;
-  notes?: string;
-  targetDate?: DateString;
-  skill?: string;
-};
-
-export type Track = {
-  id: string;
-  name: string;
-  goal: string;
-  isPublic: boolean;
-  steps: TrackStep[];
-  progress: { done: number; total: number };
-  /** Missing when every step is done. */
-  nextStep?: TrackStep;
 };
 
 export type TraineeDashboard = {
   today: DateString;
   traineeName: string;
   mentorName: string;
-  path: {
-    title: string;
-    weeks: number;
-    steps: PathStep[];
-  };
+  path: PathView;
   skillGaps: SkillRating[];
-  nextCheckIn?: DateString;
   latestFeedback?: Feedback;
-  tracks: Track[];
+  tracks: PathView[];
 };
