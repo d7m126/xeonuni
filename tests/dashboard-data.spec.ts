@@ -204,16 +204,16 @@ for (const locale of ["en", "ar"] as const) {
     test.beforeEach(({ frozen }) => void frozen);
     const load = () => at(noon, () => omarsDashboard(locale));
 
-    test("path has 8 steps in due date order with the expected states", async () => {
+    test("path has 26 steps in due date order with the expected states", async () => {
       const { today, path } = await load();
       const { steps } = path;
       expect(today).toBe("2027-03-15");
-      expect(steps).toHaveLength(8);
+      expect(steps).toHaveLength(26);
       expect(steps.map((s) => s.dueDate)).toEqual(steps.map((s) => s.dueDate).sort());
       expect(new Set(steps.map((s) => s.status))).toEqual(new Set(statuses));
       expect(steps.filter((s) => s.isCurrent)).toHaveLength(1);
-      expect(steps.findIndex((s) => s.isCurrent)).toBe(3);
-      expect(steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual([4]);
+      expect(steps.findIndex((s) => s.isCurrent)).toBe(9);
+      expect(steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual([10]);
       expect(steps.some((s) => s.returned?.comment.trim())).toBe(true);
     });
 
@@ -251,10 +251,10 @@ for (const locale of ["en", "ar"] as const) {
           expect([1, 2, 3], skill.id).toContain(level);
         }
       }
-      expect(data.path.steps.filter((s) => s.hint).map((s) => [s.id, s.isCurrent])).toEqual([["form", true]]);
+      expect(data.path.steps.filter((s) => s.hint).map((s) => [s.id, s.isCurrent])).toEqual([["week-10", true]]);
       expect(data.path.steps.find((s) => s.hint)!.hint!.authorName).toBe(khalid[locale]);
       expect([data.path, ...data.tracks].map((p) => [p.id, p.startDate])).toEqual([
-        ["company", "2027-01-18"],
+        ["company", "2027-01-01"],
         ["design", "2027-03-01"],
         ["speaking", undefined],
         ["terminal", undefined],
@@ -332,15 +332,15 @@ for (const locale of ["en", "ar"] as const) {
         expect(text.trim()).not.toBe("");
         expect(text).not.toMatch(arabic);
       }
-      expect(hint).toBe(sample.paths[0].bigSteps[1].steps[1].hint!.text);
-      expect(returned).toBe(sample.paths[0].bigSteps[1].steps[2].returned!.comment);
+      expect(hint).toBe(sample.paths[0].bigSteps[2].steps[1].hint!.text);
+      expect(returned).toBe(sample.paths[0].bigSteps[2].steps[2].returned!.comment);
     });
 
     test("today is the company's day, and a step is late from the company's midnight", async () => {
-      // The current step is due on the 12th. The 3rd step is waiting for review, so never late.
+      // The current step is due on the 12th. The 9th step is waiting for review, so never late.
       for (const [instant, today, late] of [
         ["2027-03-12T20:59:59Z", "2027-03-12", []],
-        ["2027-03-12T21:00:00Z", "2027-03-13", [4]],
+        ["2027-03-12T21:00:00Z", "2027-03-13", [10]],
       ] as const) {
         const data = await at(instant, () => omarsDashboard(locale));
         expect(data.today).toBe(today);
@@ -397,10 +397,12 @@ for (const locale of ["en", "ar"] as const) {
       ).toEqual([
         [
           "company",
-          ["get-ready", "done", "2027-01-18", "2027-02-15", false],
-          ["web-pages", "in_progress", "2027-02-15", "2027-03-19", true],
-          ["data-tests", "todo", "2027-03-19", "2027-04-08", false],
-          ["final-project", "todo", "2027-04-08", "2027-04-19", false],
+          ["month-1", "done", "2027-01-01", "2027-01-29", false],
+          ["month-2", "done", "2027-01-29", "2027-02-26", false],
+          ["month-3", "in_progress", "2027-02-26", "2027-04-02", true],
+          ["month-4", "todo", "2027-04-02", "2027-04-30", false],
+          ["month-5", "todo", "2027-04-30", "2027-05-28", false],
+          ["month-6", "todo", "2027-05-28", "2027-07-02", false],
         ],
         [
           "design",
@@ -431,10 +433,12 @@ for (const locale of ["en", "ar"] as const) {
         }
       }
       expect(path.bigSteps.map((b) => b.progress)).toEqual([
-        { done: 2, total: 2 },
-        { done: 0, total: 3 },
-        { done: 0, total: 2 },
-        { done: 0, total: 1 },
+        { done: 4, total: 4 },
+        { done: 4, total: 4 },
+        { done: 0, total: 5 },
+        { done: 0, total: 4 },
+        { done: 0, total: 4 },
+        { done: 0, total: 5 },
       ]);
       expect(path.goal?.trim()).toBeTruthy();
     });
@@ -452,11 +456,13 @@ for (const locale of ["en", "ar"] as const) {
         }
       }
       expect(found).toEqual([
-        // The written comment on the Git step; the general one belongs to no big step.
-        ["get-ready", "2027-02-16", []],
-        ["web-pages", "2027-03-14", ["accessibility", "css", "typescript"]],
-        ["data-tests", undefined, ["typescript"]],
-        ["final-project", undefined, []],
+        // The written comment on week 1; the general one belongs to no big step.
+        ["month-1", "2027-01-10", ["accessibility", "css"]],
+        ["month-2", undefined, []],
+        ["month-3", "2027-03-14", ["typescript"]],
+        ["month-4", undefined, []],
+        ["month-5", undefined, []],
+        ["month-6", undefined, []],
         ["basics", undefined, ["accessibility"]],
         ["practice-design", undefined, []],
         ["prepare", undefined, []],
@@ -489,12 +495,12 @@ for (const locale of ["en", "ar"] as const) {
       ["an unknown big step", "nope", undefined],
       ["an empty id", "", undefined],
       ["__proto__", "__proto__", undefined],
-      ["a step's id", "form", undefined],
+      ["a step's id", "week-10", undefined],
       ["a track's big step on the main path", "basics", undefined],
-      ["the main path's big step on a track", "get-ready", "design"],
+      ["the main path's big step on a track", "month-1", "design"],
       ["another track's big step", "prepare", "design"],
       ["an unknown track", "basics", "nope"],
-      ["the main path as a track", "get-ready", "company"],
+      ["the main path as a track", "month-1", "company"],
       ["an empty track id", "basics", ""],
       ["another trainee's big step", "lina-welcome", undefined],
       ["another trainee's track", "lina-light", "lina-photography"],

@@ -69,7 +69,7 @@ async function disturb(db: Client) {
     `INSERT INTO "LearningPath" ("id", "traineeId", "kind", "state", "titleEn")
      VALUES ('extra-track', 'extra', 'self_learning', 'private', 'Extra track')`,
   );
-  await db.query(`UPDATE "Step" SET "titleEn" = 'Changed' WHERE "id" = 'form'`);
+  await db.query(`UPDATE "Step" SET "titleEn" = 'Changed' WHERE "id" = 'week-10'`);
   await db.query(`DELETE FROM "Feedback"`);
 }
 
@@ -124,11 +124,11 @@ test("dates count from today in the company's time zone, whatever the computer's
     );
     const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
     expect(due.sort(byId)).toEqual(expected.sort(byId));
-    expect(due.find((s) => s.id === "form")?.date).toBe("2027-03-12");
+    expect(due.find((s) => s.id === "week-10")?.date).toBe("2027-03-12");
 
     const starts = await rows(db, `SELECT "id", "startDate"::text AS date FROM "LearningPath" WHERE "startDate" IS NOT NULL ORDER BY "id"`);
     expect(starts).toEqual([
-      { id: "company", date: onDay(-56) },
+      { id: "company", date: onDay(-73) },
       { id: "design", date: onDay(-14) },
       { id: "lina-company", date: onDay(-7) },
     ]);
@@ -142,11 +142,11 @@ test("dates count from today in the company's time zone, whatever the computer's
         r.createdAt.toISOString(),
       ]);
     expect(await moments(`SELECT "stepId" AS "traineeOrStep", "createdAt" FROM "StepReview"`)).toEqual([
-      ["accessibility", nineOn(-1)],
+      ["week-11", nineOn(-1)],
       ["lina-meet", capped],
     ]);
     expect(await moments(`SELECT "traineeId" AS "traineeOrStep", "createdAt" FROM "Feedback"`)).toEqual([
-      ["omar", nineOn(-27)],
+      ["omar", nineOn(-64)],
       ["omar", nineOn(-6)],
       ["lina", capped],
     ]);
@@ -158,8 +158,8 @@ test("dates count from today in the company's time zone, whatever the computer's
 
     // Seeding on a later day moves the dates on.
     await seeded(url, { FAKE_NOW: "2027-03-20T08:00:00Z" });
-    const [form] = await rows(db, `SELECT "dueDate"::text AS date FROM "Step" WHERE "id" = 'form'`);
-    expect(form.date).toBe("2027-03-17");
+    const [current] = await rows(db, `SELECT "dueDate"::text AS date FROM "Step" WHERE "id" = 'week-10'`);
+    expect(current.date).toBe("2027-03-17");
   });
 });
 
@@ -168,7 +168,7 @@ test("saved moments are right when the database's time zone is not UTC", async (
     await db.query(`ALTER DATABASE ${new URL(url).pathname.slice(1)} SET timezone = 'Asia/Riyadh'`);
     await seeded(url, { FAKE_NOW: fakeNow });
     const [first] = await rows(db, `SELECT "createdAt" FROM "Feedback" ORDER BY "createdAt" LIMIT 1`);
-    expect(first.createdAt.toISOString()).toBe(`${onDay(-27)}T09:00:00.000Z`);
+    expect(first.createdAt.toISOString()).toBe(`${onDay(-64)}T09:00:00.000Z`);
   });
 });
 
@@ -178,7 +178,7 @@ test("a time zone in the address does not move saved moments", async () => {
     address.searchParams.set("options", "-c TimeZone=Asia/Riyadh");
     await seeded(address.toString(), { FAKE_NOW: fakeNow });
     const [first] = await rows(db, `SELECT "createdAt" FROM "Feedback" ORDER BY "createdAt" LIMIT 1`);
-    expect(first.createdAt.toISOString()).toBe(`${onDay(-27)}T09:00:00.000Z`);
+    expect(first.createdAt.toISOString()).toBe(`${onDay(-64)}T09:00:00.000Z`);
   });
 });
 
@@ -260,18 +260,18 @@ test("the sample people, languages, ratings and the two trainees are as decided"
       const arabic = /[؀-ۿ]/;
       const [hinted, ...otherHints] = await rows(db, `SELECT "id", "hint", "hintAuthorId" FROM "Step" WHERE "hint" IS NOT NULL`);
       expect(otherHints).toEqual([]);
-      expect(hinted).toMatchObject({ id: "form", hintAuthorId: "khalid" });
+      expect(hinted).toMatchObject({ id: "week-10", hintAuthorId: "khalid" });
       expect(hinted.hint).not.toMatch(arabic);
       const [returned, linaReturned, ...otherReviews] = await rows(db, `SELECT * FROM "StepReview" ORDER BY "createdAt"`);
       expect(otherReviews).toEqual([]);
-      expect(returned).toMatchObject({ stepId: "accessibility", reviewerId: "khalid", decision: "returned" });
+      expect(returned).toMatchObject({ stepId: "week-11", reviewerId: "khalid", decision: "returned" });
       expect(returned.comment).not.toMatch(arabic);
       expect(linaReturned).toMatchObject({ stepId: "lina-meet", reviewerId: "sara", decision: "returned" });
       expect(linaReturned.comment).toMatch(arabic);
       expect(await rows(db, `SELECT "status" FROM "Step" WHERE "id" = 'lina-meet'`)).toEqual([{ status: "in_progress" }]);
       const [onGit, general, welcome, ...more] = await rows(db, `SELECT * FROM "Feedback" ORDER BY "createdAt"`);
       expect(more).toEqual([]);
-      expect(onGit).toMatchObject({ traineeId: "omar", authorId: "khalid", stepId: "git" });
+      expect(onGit).toMatchObject({ traineeId: "omar", authorId: "khalid", stepId: "week-1" });
       expect(general).toMatchObject({ traineeId: "omar", authorId: "sara", stepId: null });
       expect(onGit.comment).toMatch(arabic);
       expect(general.comment).toMatch(arabic);
@@ -289,10 +289,10 @@ test("the sample people, languages, ratings and the two trainees are as decided"
       );
       const of = (skill: string, rater: string) => latest.find((r) => r.skillId === skill && r.raterId === rater)?.level;
       const levels = Object.fromEntries(
-        ["git", "css", "typescript", "accessibility", "communication"].map((s) => [s, [of(s, "khalid"), of(s, "omar")]]),
+        ["git", "css", "javascript", "typescript", "accessibility", "communication"].map((s) => [s, [of(s, "khalid"), of(s, "omar")]]),
       );
       // [mentor, self], as the pages show today.
-      expect(levels).toEqual({ git: [3, 3], css: [2, 2], typescript: [1, 2], accessibility: [1, 2], communication: [3, 2] });
+      expect(levels).toEqual({ git: [3, 3], css: [2, 2], javascript: [3, 2], typescript: [1, 2], accessibility: [1, 2], communication: [3, 2] });
       const css = await rows(
         db,
         `SELECT "level" FROM "SkillRating" WHERE "skillId" = 'css' AND "raterId" = 'khalid' ORDER BY "createdAt"`,

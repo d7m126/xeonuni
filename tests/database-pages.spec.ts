@@ -74,6 +74,7 @@ const traineeTexts = (trainee: string) =>
   ].flatMap(texts);
 const omars = new Set(traineeTexts("omar"));
 const linas = traineeTexts("lina").filter((text) => !omars.has(text));
+const monthThree = data.paths.find((path) => path.id === "company")!.bigSteps[2];
 
 for (const { locale, dir, text } of languages) {
   test.describe(`trainee isolation ${locale}`, () => {
@@ -125,8 +126,8 @@ for (const { locale, dir, text } of languages) {
     test("on the dashboard", async ({ page }) => {
       await open(page, locale);
       await expectWords(page, locale === "en" ? "Omar Salem" : "عمر سالم", locale);
-      await expectWords(page, "Start with the required fields, then show each mistake next to its field.", "en");
-      await expectWords(page, "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.", "en");
+      await expectWords(page, monthThree.steps[1].hint!.text, "en");
+      await expectWords(page, monthThree.steps[2].returned!.comment, "en");
       await expectWords(page, "التحدث بثقة", "ar");
       await expectWords(page, "Interface design basics", "en");
     });
@@ -142,12 +143,12 @@ for (const { locale, dir, text } of languages) {
       await page.locator("main ol > li > button").first().click();
       await expectWords(page, "Start with the phone size.", "en");
 
-      await open(page, locale, undefined, "get-ready");
+      await open(page, locale, undefined, "month-1");
       await expectWords(page, "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها.", "ar");
 
-      await open(page, locale, undefined, "web-pages");
+      await open(page, locale, undefined, "month-3");
       await page.locator("main ol > li > button").nth(2).click();
-      await expectWords(page, "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.", "en");
+      await expectWords(page, monthThree.steps[2].returned!.comment, "en");
     });
 
     test("mixed texts run their own way, also when they begin with an English word", async ({ page, sample }) => {
@@ -161,8 +162,8 @@ for (const { locale, dir, text } of languages) {
           ["Git و HTML مهمان", "ar"],
           ["The greeting مرحبا opens the page.", "en"],
         ] as const) {
-          await sample.db.query(`UPDATE "Step" SET "hint" = $1 WHERE "id" = 'form'`, [words]);
-          for (const path of ["dashboard", "dashboard/steps/web-pages"]) {
+          await sample.db.query(`UPDATE "Step" SET "hint" = $1 WHERE "id" = 'week-10'`, [words]);
+          for (const path of ["dashboard", "dashboard/steps/month-3"]) {
             await visit(page, `/${locale}/${path}`, app.url);
             await expectWords(page, words, language);
           }
@@ -176,15 +177,15 @@ for (const { locale, dir, text } of languages) {
         ["Person", ["name"], `"id" IN ('omar', 'khalid')`],
         ["Skill", ["name"], `"id" = 'accessibility'`],
         ["LearningPath", ["title", "goal"], `"id" = 'company'`],
-        ["BigStep", ["title"], `"id" = 'web-pages'`],
-        ["Step", ["title", "description"], `"id" = 'accessibility'`],
+        ["BigStep", ["title"], `"id" = 'month-3'`],
+        ["Step", ["title", "description"], `"id" = 'week-11'`],
       ] as const) {
         await sample.db.query(`UPDATE "${table}" SET ${names.map((n) => `"${n}${column}" = NULL`).join(", ")} WHERE ${where}`);
       }
       const other = otherLanguage;
       const company = data.paths.find((p) => p.id === "company")!;
-      const bigStep = company.bigSteps.find((b) => b.id === "web-pages")!;
-      const step = bigStep.steps.find((s) => s.id === "accessibility")!;
+      const bigStep = company.bigSteps.find((b) => b.id === "month-3")!;
+      const step = bigStep.steps.find((s) => s.id === "week-11")!;
       await withApp(sample.url, async (app) => {
         await visit(page, `/${locale}/dashboard`, app.url);
         for (const words of [
@@ -197,7 +198,7 @@ for (const { locale, dir, text } of languages) {
         ]) {
           await expectWords(page, words, other);
         }
-        await visit(page, `/${locale}/dashboard/steps/web-pages`, app.url);
+        await visit(page, `/${locale}/dashboard/steps/month-3`, app.url);
         await expect(page).toHaveTitle(`${bigStep.title[other]} | ${text.app.name}`);
         await expectWords(page, bigStep.title[other]!, other);
         await page.locator("main ol > li > button").nth(2).click();
@@ -241,10 +242,10 @@ for (const { locale, dir, text } of languages) {
         insert(sample.db, "StepReview", { stepId, reviewerId: "sara", decision, comment, createdAt: at });
       const now = Date.now();
       const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
-      const old = data.paths[0].bigSteps[1].steps[2].returned!.comment;
+      const old = data.paths[0].bigSteps[2].steps[2].returned!.comment;
       const newer = "A newer invented comment.";
-      await review("accessibility", "returned", newer, at(-1));
-      await review("accessibility", "returned", "An older invented comment.", "2000-01-01T00:00:00Z");
+      await review("week-11", "returned", newer, at(-1));
+      await review("week-11", "returned", "An older invented comment.", "2000-01-01T00:00:00Z");
       await withApp(sample.url, async (app) => {
         await visit(page, `/${locale}/dashboard`, app.url);
         expect((await lines(page, text.feedback.title))[1]).toBe(newer);
@@ -252,23 +253,23 @@ for (const { locale, dir, text } of languages) {
 
         // A newer comment on a finished step is still the latest feedback, but returns nothing.
         const finished = "A comment on a finished step.";
-        await review("git", "returned", finished, at(0));
+        await review("week-2", "returned", finished, at(0));
         await visit(page, `/${locale}/dashboard`, app.url);
         expect((await lines(page, text.feedback.title))[1]).toBe(finished);
-        await visit(page, `/${locale}/dashboard/steps/get-ready`, app.url);
+        await visit(page, `/${locale}/dashboard/steps/month-1`, app.url);
         await expect(page.locator("main ol > li > button").nth(1)).not.toContainText(text.learningPath.returned);
 
         // An approval without a comment ends "returned" and leaves the last comment in place.
-        await review("accessibility", "approved", null, at(1));
-        await visit(page, `/${locale}/dashboard/steps/web-pages`, app.url);
+        await review("week-11", "approved", null, at(1));
+        await visit(page, `/${locale}/dashboard/steps/month-3`, app.url);
         await expect(page.locator("main ol > li > button").nth(2)).not.toContainText(text.learningPath.returned);
         expect((await lines(page, text.feedback.title))[1]).toBe(newer);
       });
     });
 
     test("a mentor's comment stays the latest feedback after the step moves on; an approval's counts", async ({ page, sample }) => {
-      const comment = data.paths[0].bigSteps[1].steps[2].returned!.comment;
-      const pages = ["dashboard", "dashboard/steps/web-pages"];
+      const comment = data.paths[0].bigSteps[2].steps[2].returned!.comment;
+      const pages = ["dashboard", "dashboard/steps/month-3"];
       const expectLatest = async (app: { url: string }, words: string) => {
         for (const path of pages) {
           await visit(page, `/${locale}/${path}`, app.url);
@@ -277,7 +278,7 @@ for (const { locale, dir, text } of languages) {
       };
       await withApp(sample.url, async (app) => {
         for (const status of ["waiting_review", "done"]) {
-          await sample.db.query(`UPDATE "Step" SET "status" = $1 WHERE "id" = 'accessibility'`, [status]);
+          await sample.db.query(`UPDATE "Step" SET "status" = $1 WHERE "id" = 'week-11'`, [status]);
           await expectLatest(app, comment);
           await page.locator("main ol > li > button").nth(2).click();
           await expect(page.locator("main ol > li > button").nth(2)).not.toContainText(text.learningPath.returned);
@@ -285,7 +286,7 @@ for (const { locale, dir, text } of languages) {
         }
         const approval = "Invented approval comment.";
         const approve = (words: string) =>
-          insert(sample.db, "StepReview", { stepId: "accessibility", reviewerId: "sara", decision: "approved", comment: words });
+          insert(sample.db, "StepReview", { stepId: "week-11", reviewerId: "sara", decision: "approved", comment: words });
         await approve(approval);
         await expectLatest(app, approval);
         expect((await lines(page, text.feedback.title))[2]).toBe(data.people[3].name[locale]);
@@ -304,36 +305,36 @@ for (const { locale, dir, text } of languages) {
         }
       }
       await withApp(sample.url, async (app) => {
-        for (const path of ["dashboard", "dashboard/steps/web-pages", "dashboard/tracks/speaking/prepare", "dashboard/tracks/terminal/files-search", "dashboard/tracks/testing-habits/plan"]) {
+        for (const path of ["dashboard", "dashboard/steps/month-3", "dashboard/tracks/speaking/prepare", "dashboard/tracks/terminal/files-search", "dashboard/tracks/testing-habits/plan"]) {
           await visit(page, `/${locale}/${path}`, app.url);
           await expect(page.locator("main h1")).toBeVisible();
           const feedback = page.getByRole("heading", { level: 2, name: text.feedback.title });
           if ((await feedback.count()) > 0) expect((await lines(page, text.feedback.title)).join(" "), path).not.toContain(hidden);
         }
         await visit(page, `/${locale}/dashboard`, app.url);
-        expect((await lines(page, text.feedback.title))[1]).toBe(data.paths[0].bigSteps[1].steps[2].returned!.comment);
+        expect((await lines(page, text.feedback.title))[1]).toBe(data.paths[0].bigSteps[2].steps[2].returned!.comment);
       });
     });
 
     test("a blank second language falls back to the other one", async ({ page, sample }) => {
       const [column, other] = locale === "en" ? (["En", "ar"] as const) : (["Ar", "en"] as const);
       await sample.db.query(`UPDATE "LearningPath" SET "goal${column}" = '' WHERE "id" = 'company'`);
-      await sample.db.query(`UPDATE "Step" SET "description${column}" = E' \\t\\n ' WHERE "id" = 'accessibility'`);
+      await sample.db.query(`UPDATE "Step" SET "description${column}" = E' \\t\\n ' WHERE "id" = 'week-11'`);
       const company = data.paths[0];
       await withApp(sample.url, async (app) => {
         await visit(page, `/${locale}/dashboard`, app.url);
         await expect(page.locator("main")).toContainText(company.goal![other]!);
-        await visit(page, `/${locale}/dashboard/steps/web-pages`, app.url);
+        await visit(page, `/${locale}/dashboard/steps/month-3`, app.url);
         await page.locator("main ol > li > button").nth(2).click();
-        await expect(page.locator('main [role="region"]')).toContainText(company.bigSteps[1].steps[2].description![other]!);
+        await expect(page.locator('main [role="region"]')).toContainText(company.bigSteps[2].steps[2].description![other]!);
       });
     });
 
     test("feedback of another trainee on the same step is not shown", async ({ page, sample }) => {
       const comment = "Invented words meant for Lina only.";
-      await insert(sample.db, "Feedback", { traineeId: "lina", authorId: "sara", stepId: "git", comment });
+      await insert(sample.db, "Feedback", { traineeId: "lina", authorId: "sara", stepId: "week-1", comment });
       await withApp(sample.url, async (app) => {
-        for (const path of ["dashboard", "dashboard/steps/get-ready"]) {
+        for (const path of ["dashboard", "dashboard/steps/month-1"]) {
           await visit(page, `/${locale}/${path}`, app.url);
           await expect(page.getByRole("heading", { level: 2, name: text.feedback.title })).toBeVisible();
           expect(await page.content()).not.toContain(comment);
@@ -343,13 +344,13 @@ for (const { locale, dir, text } of languages) {
 
     test("big steps and steps follow their position, not their ids or the order they were made", async ({ page, sample }) => {
       await sample.db.query(`UPDATE "BigStep" SET "position" = 10 - "position" WHERE "pathId" = 'company'`);
-      await sample.db.query(`UPDATE "Step" SET "position" = 10 - "position" WHERE "bigStepId" = 'web-pages'`);
+      await sample.db.query(`UPDATE "Step" SET "position" = 10 - "position" WHERE "bigStepId" = 'month-3'`);
       const company = data.paths[0];
       await withApp(sample.url, async (app) => {
         await visit(page, `/${locale}/dashboard`, app.url);
         await expect(bigTitles(page)).toHaveText(company.bigSteps.map((b) => b.title[locale]!).reverse());
-        await visit(page, `/${locale}/dashboard/steps/web-pages`, app.url);
-        await expect(stepTitles(page)).toHaveText(company.bigSteps[1].steps.map((s) => s.title[locale]!).reverse());
+        await visit(page, `/${locale}/dashboard/steps/month-3`, app.url);
+        await expect(stepTitles(page)).toHaveText(company.bigSteps[2].steps.map((s) => s.title[locale]!).reverse());
       });
     });
 
@@ -364,11 +365,11 @@ for (const { locale, dir, text } of languages) {
     ] as const) {
       test(`dates stay the same with the ${where} in ${zone}`, async ({ page, sample }) => {
         await sample.db.query(`UPDATE "LearningPath" SET "startDate" = '2031-01-01' WHERE "id" = 'company'`);
-        await sample.db.query(`UPDATE "Step" SET "dueDate" = '2031-03-01' WHERE "bigStepId" = 'get-ready'`);
+        await sample.db.query(`UPDATE "Step" SET "dueDate" = '2031-03-01' WHERE "bigStepId" = 'month-1'`);
         // 22:30 UTC is already the next day for the company.
-        await sample.db.query(`UPDATE "StepReview" SET "createdAt" = '2031-05-10T22:30:00Z' WHERE "stepId" = 'accessibility'`);
+        await sample.db.query(`UPDATE "StepReview" SET "createdAt" = '2031-05-10T22:30:00Z' WHERE "stepId" = 'week-11'`);
         // 20:00 UTC is 23:00 the same day for the company, so a shift forwards shows too.
-        await insert(sample.db, "StepReview", { stepId: "form", reviewerId: "khalid", decision: "returned", comment: "Invented.", createdAt: "2031-06-10T20:00:00Z" });
+        await insert(sample.db, "StepReview", { stepId: "week-10", reviewerId: "khalid", decision: "returned", comment: "Invented.", createdAt: "2031-06-10T20:00:00Z" });
         if (where === "database") {
           const name = new URL(sample.url).pathname.slice(1);
           await sample.db.query(`ALTER DATABASE ${name} SET timezone = '${zone}'`);
@@ -382,12 +383,12 @@ for (const { locale, dir, text } of languages) {
         await withApp(
           url.toString(),
           async (app) => {
-            await visit(page, `/${locale}/dashboard/steps/get-ready`, app.url);
+            await visit(page, `/${locale}/dashboard/steps/month-1`, app.url);
             await expect(page.locator("main ol > li > p").first()).toContainText(january);
             await expect(page.locator("main ol > li > p").last()).toContainText(march);
             await page.locator("main ol > li > button").first().click();
             await expect(page.locator('main [role="region"]').getByText(march, { exact: true })).toBeVisible();
-            await visit(page, `/${locale}/dashboard/steps/web-pages`, app.url);
+            await visit(page, `/${locale}/dashboard/steps/month-3`, app.url);
             await page.locator("main ol > li > button").nth(2).click();
             await expect(page.locator('main [role="region"]').getByText(may, { exact: true })).toBeVisible();
             await page.locator("main ol > li > button").nth(1).click();
@@ -444,7 +445,7 @@ for (const { locale, dir, text } of languages) {
       try {
         relay.set("down");
         await withApp(relay.url, async (app) => {
-          for (const path of ["dashboard/tracks/design", "dashboard/steps/web-pages", "dashboard/tracks/design/basics", "dashboard"]) {
+          for (const path of ["dashboard/tracks/design", "dashboard/steps/month-3", "dashboard/tracks/design/basics", "dashboard"]) {
             await visit(page, `/${locale}/${path}`, app.url);
             await expectMessage(page);
           }
@@ -500,7 +501,7 @@ for (const { locale, dir, text } of languages) {
         try {
           expect((await prisma(["migrate", "deploy"], database.url)).code).toBe(0);
           await withApp(database.url, async (app) => {
-            for (const path of ["dashboard/tracks/design", "dashboard/steps/web-pages", "dashboard"]) {
+            for (const path of ["dashboard/tracks/design", "dashboard/steps/month-3", "dashboard"]) {
               await visit(page, `/${locale}/${path}`, app.url);
               await expectMessage(page);
             }

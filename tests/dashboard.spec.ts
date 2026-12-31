@@ -139,7 +139,7 @@ for (const { locale, text } of languages) {
       // The returned step's comment, typed in English, is the newest.
       expect(await blockLines(page, text.feedback.title)).toEqual([
         text.feedback.title,
-        "Good start. The menu still cannot be opened with the keyboard. Please fix it and send it again.",
+        (await load()).path.steps.find((step) => step.returned)!.returned!.comment,
         locale === "en" ? "Khalid Nasser" : "خالد ناصر",
       ]);
     });
@@ -220,11 +220,11 @@ for (const { locale, text } of languages) {
       await open(page, locale);
       const d = createTranslator({ locale, messages, namespace: "dashboard" });
       const done = path.steps.filter((step) => step.status === "done").length;
-      expect([done, path.steps.length]).toEqual([2, 8]);
+      expect([done, path.steps.length]).toEqual([8, 26]);
       const company = block(page, path.title);
       for (const words of [
         text.pathBlock.kind.company,
-        d("progress", { done: "2", count: 8, number: "8" }),
+        d("progress", { done: "8", count: 26, number: "26" }),
       ]) {
         await expect(company.getByText(words, { exact: true })).toBeVisible();
       }
@@ -270,7 +270,7 @@ for (const { locale, text } of languages) {
 
     test("the only controls are the skip link, header links, track links, back links, big steps and steps", async ({ page }) => {
       const { path, tracks } = await load();
-      expect([path, ...tracks].reduce((sum, p) => sum + p.steps.length, 0)).toBe(21);
+      expect([path, ...tracks].reduce((sum, p) => sum + p.steps.length, 0)).toBe(39);
       const controls = page.locator(
         'a, button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"]), [onclick]',
       );
