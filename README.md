@@ -15,7 +15,7 @@ npm install
 cp .env.example .env    # the database's address; change it if yours differs
 docker compose up -d --wait    # only if you have no PostgreSQL of your own
 npm run db:migrate      # creates the tables
-npm run db:seed         # deletes what is in them and loads invented sample data
+npm run db:seed         # deletes what is in them and loads sample data with invented people
 npm run dev
 ```
 

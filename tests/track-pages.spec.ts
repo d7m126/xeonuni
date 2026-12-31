@@ -6,7 +6,7 @@ import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
 import { omarsDashboard } from "./helpers/people";
-import { address, open, trackPages } from "./helpers/pages";
+import { address, open, pathPages, trackPages } from "./helpers/pages";
 
 const languages = [
   { locale: "en", dir: "ltr", text: en, other: { locale: "ar", dir: "rtl", name: "العربية", text: ar } },
@@ -112,9 +112,9 @@ for (const { locale, dir, text, other } of languages) {
         for (const [index, track] of tracks.entries()) {
           await open(page, locale);
           const links = list(page).getByRole("link");
-          // Skip link, home link, language switch, "view as", "Who can see this?", the 4 company
+          // Skip link, home link, language switch, "view as", "Who can see this?", the company's
           // big steps, then the tracks.
-          for (let i = 0; i < 9 + index + 1; i++) await page.keyboard.press("Tab");
+          for (let i = 0; i < 5 + pathPages[0].items + index + 1; i++) await page.keyboard.press("Tab");
           const link = links.nth(index);
           await expect(link).toBeFocused();
           await expect(link).toBeInViewport();

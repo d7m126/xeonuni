@@ -335,7 +335,7 @@ test.describe("the view as action", () => {
 });
 
 test.describe("when view as is off", () => {
-  const dashboards = ["", "/steps/web-pages", "/tracks/design", "/tracks/design/basics", "/trainees/omar", "/trainees/omar/tracks/design"];
+  const dashboards = ["", "/steps/month-3", "/tracks/design", "/tracks/design/basics", "/trainees/omar", "/trainees/omar/tracks/design"];
 
   async function expectOff(url: string, locale: string, host?: string) {
     const headers: Record<string, string> = host ? { host } : {};
