@@ -115,7 +115,8 @@
     "end": "End",
     "doneOf": "{done} of {total} done",
     "returnedOther": "Returned",
-    "returnedStepOther": "Returned step"
+    "returnedStepOther": "Returned step",
+    "waitingCount": "Waiting for review: {number}"
   },
   "nextStep": {
     "title": "What to do now",
@@ -179,5 +180,41 @@
     "noMentor": "No mentor is assigned to you yet.",
     "admins": "{count, plural, one {The admin:} other {The admins:}}",
     "private": "Your private tracks are visible only to you."
+  },
+  "stepReview": {
+    "approval": "Approval",
+    "needed": "A mentor approves this step",
+    "notNeeded": "No mentor approval needed",
+    "start": "Start",
+    "note": "Note",
+    "linkLabel": "Link",
+    "sendHint": "Write a note, add a link, or both.",
+    "send": "Send for review",
+    "markDone": "Mark as done",
+    "comment": "Comment",
+    "commentHint": "Needed only when you return the step.",
+    "approve": "Approve",
+    "return": "Return for changes",
+    "sentOn": "Sent for review on {date}",
+    "yourNote": "Your note",
+    "noteOf": "{name}’s note",
+    "approvedBy": "Approved by {name} on {date}",
+    "completedOn": "Marked as done on {date}",
+    "newTab": "(opens in a new tab)",
+    "started": "The step is now in progress.",
+    "sent": "Sent for review.",
+    "done": "The step is marked as done.",
+    "approved": "The step is approved.",
+    "returned": "The step is returned for changes.",
+    "answered": "Another mentor already answered this. Your answer was not saved.",
+    "answeredByYou": "You already answered this. This answer was not saved.",
+    "refused": "The step could not be changed. It may have changed already.",
+    "failed": "Something went wrong. Please try again.",
+    "errors": {
+      "empty": "Write a note or add a link before sending.",
+      "badLink": "Enter a web address that starts with http:// or https://.",
+      "tooLong": "Use {max} characters or fewer.",
+      "commentMissing": "Write a comment saying what needs to change."
+    }
   }
 }

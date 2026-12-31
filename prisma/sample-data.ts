@@ -18,6 +18,8 @@ type SeedStep = {
   status: StepStatus;
   link?: string;
   notes?: string;
+  /** True unless said otherwise. */
+  needsApproval?: boolean;
   skillId?: string;
   hint?: { text: string; authorId: string };
   returned?: { comment: string; inDays: number; reviewerId: string };
@@ -127,7 +129,7 @@ export const feedback: {
 
 // Omar's progress through the roadmap, by week number. Weeks 1 to 8 are done; the rest not
 // named here are still to do.
-const omarProgress: Record<number, Pick<SeedStep, "status" | "hint" | "returned">> = {
+const omarProgress: Record<number, Pick<SeedStep, "status" | "hint" | "returned" | "needsApproval">> = {
   9: { status: "waiting_review" },
   10: {
     status: "in_progress",
@@ -145,6 +147,8 @@ const omarProgress: Record<number, Pick<SeedStep, "status" | "hint" | "returned"
       reviewerId: "khalid",
     },
   },
+  // Doesn't need approval, so Omar marks it as done himself.
+  12: { status: "todo", needsApproval: false },
 };
 
 let weekNumber = 0;

@@ -9,14 +9,17 @@ import { useProgressText } from "@/components/path-block";
 import type { getBigStep } from "@/lib/dashboard/get-trainee-dashboard";
 import { formatDate } from "@/lib/format";
 
-type Props = NonNullable<Awaited<ReturnType<typeof getBigStep>>> & {
+type Data = NonNullable<Awaited<ReturnType<typeof getBigStep>>>;
+type Props = Omit<Data, "actor" | "traineeName"> & {
+  actor?: Data["actor"];
+  traineeName?: string;
   /** Given when a mentor or the admin is reading: links stay under the trainee's address. */
   traineeId?: string;
 };
 
 /** One big step's own page: its line of steps and the sections that belong to it. */
 export function BigStepPage(props: Props) {
-  const { today, path, bigStep, latestFeedback, skillGaps, traineeId } = props;
+  const { today, path, bigStep, latestFeedback, skillGaps, traineeId, actor, traineeName } = props;
   const other = traineeId !== undefined;
   const root = other ? `/dashboard/trainees/${traineeId}` : "/dashboard";
   const t = useTranslations("pathBlock");
@@ -25,11 +28,18 @@ export function BigStepPage(props: Props) {
   const titleId = useId();
   const official = path.state === "official";
   // Dates become text here, so the browser never formats them differently from the server.
-  const steps = bigStep.steps.map(({ dueDate, returned, ...step }) => ({
-    ...step,
-    due: dueDate && formatDate(dueDate, locale),
-    returned: returned && { ...returned, date: formatDate(returned.date, locale) },
-  }));
+  const dated = <T extends { date: string }>(value?: T) =>
+    value && { ...value, date: formatDate(value.date, locale) };
+  const steps = bigStep.steps.map(
+    ({ dueDate, returned, submission, approval, completed, ...step }) => ({
+      ...step,
+      due: dueDate && formatDate(dueDate, locale),
+      returned: dated(returned),
+      submission: dated(submission),
+      approval: dated(approval),
+      completed: completed && formatDate(completed, locale),
+    }),
+  );
 
   return (
     <div className="wrap-anywhere">
@@ -50,6 +60,8 @@ export function BigStepPage(props: Props) {
           labelledBy={titleId}
           official={official}
           other={other}
+          actor={actor}
+          traineeName={traineeName}
           start={bigStep.startDate && formatDate(bigStep.startDate, locale)}
         />
       </section>

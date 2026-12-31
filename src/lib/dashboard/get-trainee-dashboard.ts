@@ -6,6 +6,7 @@ import { readablePaths, readableStaff, readableTrainees, type Viewer } from "@/l
 import { getDb } from "@/lib/db";
 import {
   getBigStepDates,
+  countWaiting,
   getBigStepStatus,
   getCurrentStep,
   getProgress,
@@ -83,6 +84,26 @@ const pathSelect = {
           hint: true,
           hintAuthor: { select: names },
           skill: { select: { id: true, ...names } },
+          needsApproval: true,
+          completedAt: true,
+          submissions: {
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            take: 1,
+            select: {
+              id: true,
+              note: true,
+              link: true,
+              createdAt: true,
+              review: {
+                select: {
+                  decision: true,
+                  comment: true,
+                  createdAt: true,
+                  reviewer: { select: names },
+                },
+              },
+            },
+          },
           reviews: {
             orderBy: newestFirst,
             take: 1,
@@ -124,6 +145,9 @@ function toPathView(row: PathRow, locale: Locale, today: DateString): PathView {
   const toStepView = (step: StepRow): PathStep => {
     const dueDate = fromDateColumn(step.dueDate);
     const review = returnedReview(step);
+    const official = kindAndState.state === "official";
+    const submission = official ? step.submissions[0] : undefined;
+    const approval = submission?.review?.decision === "approved" ? submission.review : undefined;
     return {
       id: step.id,
       title: pick(locale, step.titleEn, step.titleAr),
@@ -134,6 +158,19 @@ function toPathView(row: PathRow, locale: Locale, today: DateString): PathView {
       notes: step.notes ?? undefined,
       skill: step.skill ? pick(locale, step.skill.nameEn, step.skill.nameAr) : undefined,
       returned: review && { comment: review.comment!, date: toDay(review.createdAt) },
+      needsApproval: official ? step.needsApproval : undefined,
+      submission: submission && {
+        id: submission.id,
+        note: submission.note ?? undefined,
+        link: submission.link ?? undefined,
+        date: toDay(submission.createdAt),
+      },
+      approval: approval && {
+        comment: approval.comment?.trim() ? approval.comment : undefined,
+        date: toDay(approval.createdAt),
+        mentorName: pick(locale, approval.reviewer.nameEn, approval.reviewer.nameAr),
+      },
+      completed: official && step.completedAt ? toDay(step.completedAt) : undefined,
       hint:
         step.hint && step.hintAuthor
           ? {
@@ -295,23 +332,31 @@ export async function getTraineeList(locale: Locale, viewer: Viewer): Promise<Tr
       id: true,
       ...names,
       paths: {
-        where: { AND: [readablePaths(viewer), { kind: { not: "self_learning" } }] },
+        where: readablePaths(viewer),
         select: {
+          kind: true,
+          state: true,
           titleEn: true,
           titleAr: true,
-          bigSteps: { select: { steps: { select: { status: true } } } },
+          bigSteps: { select: { steps: { select: { status: true, needsApproval: true } } } },
         },
       },
     },
   });
-  return trainees.map(({ id, nameEn, nameAr, paths: [path] }) => ({
-    id,
-    name: pick(locale, nameEn, nameAr),
-    path: path && {
-      title: pick(locale, path.titleEn, path.titleAr),
-      progress: getProgress(path.bigSteps.flatMap((bigStep) => bigStep.steps)),
-    },
-  }));
+  return trainees.map(({ id, nameEn, nameAr, paths }) => {
+    const stepsOf = (path: (typeof paths)[number]) => path.bigSteps.flatMap((b) => b.steps);
+    const main = paths.find(({ kind }) => kind !== "self_learning");
+    const waiting = countWaiting(paths.filter(({ state }) => state === "official").flatMap(stepsOf));
+    return {
+      id,
+      name: pick(locale, nameEn, nameAr),
+      path: main && {
+        title: pick(locale, main.titleEn, main.titleAr),
+        progress: getProgress(stepsOf(main)),
+      },
+      waiting: waiting || undefined,
+    };
+  });
 }
 
 /**
@@ -395,6 +440,10 @@ export const getBigStep = cache(
 
     return {
       today,
+      // Who may act here. The server checks again on every change.
+      actor:
+        path.state === "official" && viewer.role !== "admin" ? viewer.role : undefined,
+      traineeName: pick(locale, trainee.nameEn, trainee.nameAr),
       path,
       bigStep: path.bigSteps.find(({ id }) => id === bigStepId)!,
       latestFeedback,

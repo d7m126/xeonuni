@@ -35,27 +35,34 @@ export async function read(url: string, viewer?: string) {
   return { status: html.status, html: html.body, data: data.body, sent: html.body + data.body };
 }
 
-const actions = () =>
-  JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")).node as Record<string, unknown>;
+/** The id a client sends to run the server action with this name. */
+function actionId(name: string) {
+  const manifest = JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8"));
+  const found = Object.entries(manifest.node as Record<string, { exportedName: string }>).filter(
+    ([, action]) => action.exportedName === name,
+  );
+  if (found.length !== 1) throw new Error(`Expected one server action ${name}, found ${found.length}`);
+  return found[0][0];
+}
 
 /** Calls the "view as" action directly, as any client can. */
-export function callViewAs(
+export const callViewAs = (url: string, args: unknown[], options?: CallOptions) =>
+  callAction(url, "viewAs", args, options);
+
+type CallOptions = { host?: string; cookie?: string; origin?: string; forwardedHost?: string };
+
+/** Calls any server action directly, as any client can. */
+export function callAction(
   url: string,
+  name: string,
   args: unknown[],
-  {
-    host,
-    cookie,
-    origin,
-    forwardedHost,
-  }: { host?: string; cookie?: string; origin?: string; forwardedHost?: string } = {},
+  { host, cookie, origin, forwardedHost }: CallOptions = {},
 ) {
-  const ids = Object.keys(actions());
-  if (ids.length !== 1) throw new Error(`Expected one server action, found ${ids.length}`);
   const { host: ownHost } = new URL(url);
   return send(`${url}/en/dashboard`, {
     method: "POST",
     headers: {
-      "next-action": ids[0],
+      "next-action": actionId(name),
       "content-type": "text/plain;charset=UTF-8",
       accept: "text/x-component",
       // The origin matches the Host, so Next's own cross-site check is not what answers.

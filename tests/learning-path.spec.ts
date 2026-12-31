@@ -415,6 +415,7 @@ for (const { locale, dir, text } of languages) {
       const data = await load();
       let notes = 0;
       let links = 0;
+      let sent = 0;
       for (const target of stepPages) {
         const { path: p, bigStep } = find(data, target);
         await open(page, locale, target.id, target.big);
@@ -444,20 +445,30 @@ for (const { locale, dir, text } of languages) {
             await expect(region.getByText(step.notes, { exact: true })).toBeVisible();
             await expect(region.getByText(step.notes, { exact: true })).toHaveCSS("white-space", "pre-line");
           }
-          const link = region.getByRole("link");
-          await expect(link).toHaveCount(step.link ? 1 : 0);
-          if (step.link) {
-            links++;
-            expect(step.link).toMatch(/^https?:\/\//);
-            await expect(link).toHaveAccessibleName(words.link);
-            await expect(link).toHaveAttribute("href", step.link);
+          // The step's own link, then what was sent for review, in that order.
+          const hrefs = [step.link, step.submission?.link].filter(Boolean) as string[];
+          const links_ = region.getByRole("link");
+          await expect(links_).toHaveCount(hrefs.length);
+          for (const [place, href] of hrefs.entries()) {
+            const link = links_.nth(place);
+            expect(href).toMatch(/^https?:\/\//);
+            await expect(link).toHaveAttribute("href", href);
             await expect(link).toHaveAttribute("target", "_blank");
             await expect(link).toHaveAttribute("rel", "noopener noreferrer");
             expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-            // The keyboard reaches it: on from the end of the line.
+          }
+          if (step.submission?.link) sent++;
+          if (step.link) {
+            links++;
+            await expect(links_.first()).toHaveAccessibleName(words.link);
+          }
+          if (hrefs.length > 0) {
+            // The keyboard reaches them: on from the end of the line.
             await stepButtons(page).last().focus();
-            await page.keyboard.press("Tab");
-            await expect(link).toBeFocused();
+            for (const place of hrefs.keys()) {
+              await page.keyboard.press("Tab");
+              await expect(links_.nth(place)).toBeFocused();
+            }
           }
         }
         expect(await idProblems(page)).toEqual({ repeated: [], missing: [] });
@@ -467,6 +478,8 @@ for (const { locale, dir, text } of languages) {
         .filter((path) => path.traineeId === "omar")
         .flatMap((path) => path.bigSteps.flatMap((bigStep) => bigStep.steps.filter((step) => step.link)));
       expect([notes, links]).toEqual([1, sampleLinks.length]);
+      // Week 9 waits, week 11 was returned, and one step of the design track waits.
+      expect(sent).toBe(3);
       expect(errors).toEqual([]);
     });
 

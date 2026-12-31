@@ -25,3 +25,19 @@ export function readablePaths(viewer: Viewer): Prisma.LearningPathWhereInput {
     ...(viewer.role === "trainee" ? {} : { state: { not: "private" } }),
   };
 }
+
+const noSteps: Prisma.StepWhereInput = { id: { in: [] } };
+/** Only an official path's steps are worked on and reviewed. */
+const officialSteps = (viewer: Viewer): Prisma.StepWhereInput => ({
+  bigStep: { path: { AND: [readablePaths(viewer), { state: "official" }] } },
+});
+
+/** The steps a viewer may start, send or finish: a trainee's own. */
+export function workableSteps(viewer: Viewer) {
+  return viewer.role === "trainee" ? officialSteps(viewer) : noSteps;
+}
+
+/** The steps a viewer may approve or return: those of a mentor's assigned trainees. */
+export function reviewableSteps(viewer: Viewer) {
+  return viewer.role === "mentor" ? officialSteps(viewer) : noSteps;
+}

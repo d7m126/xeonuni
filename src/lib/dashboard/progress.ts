@@ -11,6 +11,11 @@ export function isReturned(step: { status: StepStatus; returned?: unknown }) {
   return step.returned !== undefined && isOpen(step.status);
 }
 
+/** How many steps wait for a mentor's answer. */
+export function countWaiting(steps: readonly { status: StepStatus; needsApproval?: boolean }[]) {
+  return steps.filter((step) => step.status === "waiting_review" && step.needsApproval).length;
+}
+
 /** Only an official path has overdue steps. */
 export function isOverdue(
   step: { dueDate?: DateString; status: StepStatus },
