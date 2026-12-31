@@ -1,7 +1,7 @@
 import { expect, test as base } from "@playwright/test";
 import { Client } from "pg";
 import * as sample from "../prisma/sample-data";
-import { getBigStep, getTraineeDashboard, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
+import { getBigStep, getTrack } from "../src/lib/dashboard/get-trainee-dashboard";
 import {
   getBigStepDates,
   getBigStepStatus,
@@ -13,6 +13,7 @@ import {
 } from "../src/lib/dashboard/progress";
 import type { PathState, SkillLevel, StepStatus, TraineeDashboard } from "../src/lib/dashboard/types";
 import { createSampleDatabase, insert } from "./helpers/database";
+import { omar, omarsDashboard } from "./helpers/people";
 
 // Noon in Riyadh. The frozen database is seeded as of this moment, so its dates are known.
 const noon = "2027-03-15T09:00:00Z";
@@ -189,7 +190,7 @@ async function at<T>(instant: string, run: () => Promise<T>) {
   }
 }
 
-function pathTexts(p: TraineeDashboard["path"]) {
+function pathTexts(p: NonNullable<TraineeDashboard["path"]>) {
   return [
     p.title,
     p.goal,
@@ -201,7 +202,7 @@ function pathTexts(p: TraineeDashboard["path"]) {
 for (const locale of ["en", "ar"] as const) {
   test.describe(`dashboard data ${locale}`, () => {
     test.beforeEach(({ frozen }) => void frozen);
-    const load = () => at(noon, () => getTraineeDashboard(locale));
+    const load = () => at(noon, () => omarsDashboard(locale));
 
     test("path has 8 steps in due date order with the expected states", async () => {
       const { today, path } = await load();
@@ -341,7 +342,7 @@ for (const locale of ["en", "ar"] as const) {
         ["2027-03-12T20:59:59Z", "2027-03-12", []],
         ["2027-03-12T21:00:00Z", "2027-03-13", [4]],
       ] as const) {
-        const data = await at(instant, () => getTraineeDashboard(locale));
+        const data = await at(instant, () => omarsDashboard(locale));
         expect(data.today).toBe(today);
         expect(data.path.steps.flatMap((s, i) => (s.isOverdue ? [i + 1] : []))).toEqual(late);
       }
@@ -353,7 +354,7 @@ for (const locale of ["en", "ar"] as const) {
       ["2026-12-31T21:00:00Z", "2027-01-01"],
     ]) {
       test(`today at ${instant} is ${today} in Riyadh`, async () => {
-        const data = await at(instant, () => getTraineeDashboard(locale));
+        const data = await at(instant, () => omarsDashboard(locale));
         expect(data.today).toBe(today);
         // The dates are stored: on New Year 2027 none of them has passed yet.
         expect(data.path.steps.filter((s) => s.isOverdue)).toEqual([]);
@@ -365,10 +366,10 @@ for (const locale of ["en", "ar"] as const) {
 for (const locale of ["en", "ar"] as const) {
   test.describe(`one track ${locale}`, () => {
     test("getTrack returns the matching track in the asked language", async () => {
-      const { tracks } = await getTraineeDashboard(locale);
+      const { tracks } = await omarsDashboard(locale);
       expect(tracks.map((track) => track.id)).toEqual(["design", "speaking", "terminal", "testing-habits"]);
       for (const track of tracks) {
-        const found = await getTrack(locale, track.id);
+        const found = await getTrack(locale, omar, track.id);
         expect(found).toEqual(track);
         expect(found!.title).toBe(pickText(sample.paths.find(({ id }) => id === track.id)!.title, locale));
       }
@@ -376,7 +377,7 @@ for (const locale of ["en", "ar"] as const) {
 
     for (const id of ["", "nope", "company", "Design", "design ", "__proto__", "constructor", "toString", "lina-photography", "lina-company"]) {
       test(`getTrack finds nothing for ${JSON.stringify(id)}`, async () => {
-        expect(await getTrack(locale, id)).toBeUndefined();
+        expect(await getTrack(locale, omar, id)).toBeUndefined();
       });
     }
   });
@@ -385,8 +386,8 @@ for (const locale of ["en", "ar"] as const) {
 for (const locale of ["en", "ar"] as const) {
   test.describe(`big steps ${locale}`, () => {
     test.beforeEach(({ frozen }) => void frozen);
-    const load = () => at(noon, () => getTraineeDashboard(locale));
-    const big = (id: string, trackId?: string) => at(noon, () => getBigStep(locale, id, trackId));
+    const load = () => at(noon, () => omarsDashboard(locale));
+    const big = (id: string, trackId?: string) => at(noon, () => getBigStep(locale, omar, id, trackId));
 
     test("every path has its big steps, dates and one current big step or none", async () => {
       const { path, tracks } = await load();
@@ -500,7 +501,7 @@ for (const locale of ["en", "ar"] as const) {
       ["another trainee's big step under an own track", "lina-light", "design"],
     ] as const) {
       test(`getBigStep finds nothing for ${name}`, async () => {
-        expect(await getBigStep(locale, id, trackId)).toBeUndefined();
+        expect(await getBigStep(locale, omar, id, trackId)).toBeUndefined();
       });
     }
   });

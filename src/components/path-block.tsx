@@ -48,7 +48,7 @@ export function useProgressText() {
 }
 
 /** What to do next on a track, in one line. */
-export function NextLine({ path }: { path: PathView }) {
+export function NextLine({ path, other }: { path: PathView; other?: boolean }) {
   const t = useTranslations("tracks");
   const tNext = useTranslations("nextStep");
   const nextStep = path.steps.find((step) => step.isCurrent);
@@ -59,13 +59,22 @@ export function NextLine({ path }: { path: PathView }) {
         ? t.rich("next", { title: isolated(nextStep.title) })
         : path.progress.done === path.progress.total
           ? t("allDone")
-          : tNext("waiting")}
+          : tNext(other ? "waitingOther" : "waiting")}
     </p>
   );
 }
 
 /** One learning path: what it is, its goal and progress, and its line of big steps. */
-export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel: 1 | 2 }) {
+export function PathBlock({
+  path,
+  headingLevel,
+  traineeId,
+}: {
+  path: PathView;
+  headingLevel: 1 | 2;
+  /** Given when a mentor or the admin is reading: links stay under the trainee's address. */
+  traineeId?: string;
+}) {
   const t = useTranslations("pathBlock");
   const tLine = useTranslations("learningPath");
   const progressText = useProgressText();
@@ -76,7 +85,9 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
   const isTrack = path.kind === "self_learning";
   const Wrapper = isTrack ? "article" : "section";
   const Heading = `h${headingLevel}` as const;
-  const base = isTrack ? `/dashboard/tracks/${path.id}` : "/dashboard/steps";
+  const other = traineeId !== undefined;
+  const root = other ? `/dashboard/trainees/${traineeId}` : "/dashboard";
+  const base = isTrack ? `${root}/tracks/${path.id}` : `${root}/steps`;
   const end = path.bigSteps.at(-1)?.endDate;
   const bigSteps = path.bigSteps.map(({ id, title, status, isCurrent, progress, steps }) => ({
     id,
@@ -118,11 +129,15 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
         <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <StateBadge path={path} />
           <span className="text-sm text-muted-foreground">
-            {path.kind === "shared_plan"
-              ? t(`sharedPlanState.${path.state}.who`)
-              : path.state === "official"
-                ? t("approvedTrack")
-                : t(`state.${path.state}.who`)}
+            {other
+              ? // Nobody else is ever given a private track.
+                path.state !== "private" &&
+                t(path.kind === "shared_plan" ? `other.sharedPlan.${path.state}` : `other.track.${path.state}`)
+              : path.kind === "shared_plan"
+                ? t(`sharedPlanState.${path.state}.who`)
+                : path.state === "official"
+                  ? t("approvedTrack")
+                  : t(`state.${path.state}.who`)}
           </span>
         </p>
       )}
@@ -132,12 +147,13 @@ export function PathBlock({ path, headingLevel }: { path: PathView; headingLevel
       {/* The main path's next step has its own block on the dashboard. */}
       {isTrack && total > 0 && (
         <div className="mt-2">
-          <NextLine path={path} />
+          <NextLine path={path} other={other} />
         </div>
       )}
       <BigStepLine
         bigSteps={bigSteps}
         labelledBy={titleId}
+        other={other}
         start={path.startDate && formatDate(path.startDate, locale)}
         end={end && formatDate(end, locale)}
       />

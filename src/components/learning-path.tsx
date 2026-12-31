@@ -39,6 +39,7 @@ export function StepFlags({
   overdue,
   returned,
   wholeTrack,
+  other,
   className,
 }: {
   current?: boolean;
@@ -46,6 +47,8 @@ export function StepFlags({
   returned: boolean;
   /** For a track or big step the texts name the step, so the whole of it does not read as late. */
   wholeTrack?: boolean;
+  /** Someone else is reading, so nothing was returned to "you". */
+  other?: boolean;
   className?: string;
 }) {
   const t = useTranslations("learningPath");
@@ -66,7 +69,9 @@ export function StepFlags({
       {returned && (
         <span className="inline-flex items-center gap-1">
           <Undo2 aria-hidden className="size-3.5 rtl:-scale-x-100" />
-          {t(wholeTrack ? "returnedStep" : "returned")}
+          {wholeTrack
+            ? t(other ? "returnedStepOther" : "returnedStep")
+            : t(other ? "returnedOther" : "returned")}
         </span>
       )}
     </span>
@@ -285,11 +290,13 @@ export function BigStepLine({
   labelledBy,
   start,
   end,
+  other,
 }: {
   bigSteps: LineBigStep[];
   labelledBy: string;
   start?: string;
   end?: string;
+  other?: boolean;
 }) {
   const t = useTranslations("learningPath");
 
@@ -308,6 +315,7 @@ export function BigStepLine({
             <span className="text-xs text-muted-foreground">{bigStep.progress}</span>
             <StepFlags
               wholeTrack
+              other={other}
               overdue={bigStep.overdue}
               returned={bigStep.returned}
               className="flex-col empty:hidden"
@@ -325,6 +333,7 @@ export function LearningPath({
   labelledBy,
   official,
   start,
+  other,
 }: {
   steps: LineStep[];
   labelledBy: string;
@@ -332,6 +341,7 @@ export function LearningPath({
   official: boolean;
   /** The big step's start date, shown above the first step. */
   start?: string;
+  other?: boolean;
 }) {
   const t = useTranslations("learningPath");
   const id = useId();
@@ -371,6 +381,7 @@ export function LearningPath({
                 </span>
               )}
               <StepFlags
+                other={other}
                 overdue={step.isOverdue}
                 returned={isReturned(step)}
                 className="flex-col empty:hidden"
@@ -391,6 +402,7 @@ export function LearningPath({
             <UserText>{selected.title}</UserText>
           </h2>
           <StepFlags
+            other={other}
             current={selected.isCurrent}
             overdue={selected.isOverdue}
             returned={isReturned(selected)}

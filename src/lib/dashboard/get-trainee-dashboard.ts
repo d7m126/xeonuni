@@ -2,6 +2,7 @@ import { cache } from "react";
 import { companyTimeZone } from "@/config/time-zone";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Locale } from "@/i18n/routing";
+import { readablePaths, readableStaff, readableTrainees, type Viewer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import {
   getBigStepDates,
@@ -20,10 +21,9 @@ import type {
   SkillLevel,
   SkillRating,
   TraineeDashboard,
+  TraineeSummary,
+  Viewers,
 } from "./types";
-
-/** The sample trainee, until build step 4 brings "view as". Every query below is limited to them. */
-const traineeId = "omar";
 
 /** The company's calendar day of a moment. */
 function toDay(moment: Date): DateString {
@@ -42,12 +42,14 @@ const fromDateColumn = (date: Date | null): DateString | undefined =>
   date?.toISOString().slice(0, 10);
 
 /** The text in the page's language, or else (also when blank) in the other one. */
-const pick = (locale: Locale, en: string | null, ar: string | null) => {
+export const pick = (locale: Locale, en: string | null, ar: string | null) => {
   const [own, other] = locale === "ar" ? [ar, en] : [en, ar];
   return (own?.trim() ? own : other) ?? "";
 };
 
 const names = { nameEn: true, nameAr: true } as const;
+/** By Arabic name, then English: the same order in both languages. */
+const byName = [{ nameAr: "asc" }, { nameEn: "asc" }, { id: "asc" }] satisfies Prisma.PersonOrderByWithRelationInput[];
 const inOrder = [{ position: "asc" }, { id: "asc" }] as const;
 const newestFirst = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.StepReviewOrderByWithRelationInput[];
 
@@ -95,15 +97,19 @@ const pathSelect = {
 type PathRow = Prisma.LearningPathGetPayload<{ select: typeof pathSelect }>;
 type StepRow = PathRow["bigSteps"][number]["steps"][number];
 
-/** The trainee with those of their own paths that match. */
-async function loadTrainee(where: Prisma.LearningPathWhereInput) {
-  const trainee = await getDb().person.findUnique({
-    where: { id: traineeId, role: "trainee" },
-    select: { ...names, paths: { where, orderBy: { id: "asc" }, select: pathSelect } },
+/** The trainee, if the viewer may read them, with those of their readable paths that match. */
+function loadTrainee(viewer: Viewer, traineeId: string, where: Prisma.LearningPathWhereInput) {
+  return getDb().person.findFirst({
+    where: { AND: [readableTrainees(viewer), { id: traineeId }] },
+    select: {
+      ...names,
+      paths: {
+        where: { AND: [readablePaths(viewer), where] },
+        orderBy: { id: "asc" },
+        select: pathSelect,
+      },
+    },
   });
-  // Shown as the error page: an empty database is a setup mistake, not a missing page.
-  if (!trainee) throw new Error(`No trainee "${traineeId}" in the database. Run npm run db:seed.`);
-  return trainee;
 }
 
 /** The newest review of a step that was sent back and not yet resubmitted. */
@@ -174,16 +180,22 @@ function toPathView(row: PathRow, locale: Locale, today: DateString): PathView {
  */
 async function getLatestFeedback(
   locale: Locale,
+  viewer: Viewer,
+  traineeId: string,
   bigStepId?: string,
 ): Promise<Feedback | undefined> {
   // Steps of the trainee's own official paths.
   const step = {
     bigStepId,
-    bigStep: { path: { traineeId, state: "official" } },
+    bigStep: { path: { AND: [readablePaths(viewer), { traineeId, state: "official" }] } },
   } satisfies Prisma.StepWhereInput;
   const [written, reviews] = await Promise.all([
     getDb().feedback.findFirst({
-      where: { traineeId, ...(bigStepId === undefined ? { OR: [{ stepId: null }, { step }] } : { step }) },
+      where: {
+        traineeId,
+        trainee: readableTrainees(viewer),
+        ...(bigStepId === undefined ? { OR: [{ stepId: null }, { step }] } : { step }),
+      },
       orderBy: newestFirst,
       select: { comment: true, createdAt: true, author: { select: names } },
     }),
@@ -211,9 +223,15 @@ async function getLatestFeedback(
 }
 
 /** The role's skills below the required level. A skill no mentor has rated has nothing to compare. */
-async function getGaps(locale: Locale, where: Prisma.RoleSkillWhereInput): Promise<SkillRating[]> {
+async function getGaps(
+  locale: Locale,
+  viewer: Viewer,
+  traineeId: string,
+  where: Prisma.RoleSkillWhereInput,
+): Promise<SkillRating[]> {
+  const trainee = { AND: [readableTrainees(viewer), { id: traineeId }] };
   const rows = await getDb().roleSkill.findMany({
-    where: { ...where, jobRole: { people: { some: { id: traineeId } } } },
+    where: { ...where, jobRole: { people: { some: trainee } } },
     orderBy: { skillId: "asc" },
     select: {
       requiredLevel: true,
@@ -222,7 +240,7 @@ async function getGaps(locale: Locale, where: Prisma.RoleSkillWhereInput): Promi
           id: true,
           ...names,
           ratings: {
-            where: { traineeId },
+            where: { trainee },
             orderBy: newestFirst,
             select: { level: true, raterId: true, rater: { select: { role: true } } },
           },
@@ -247,24 +265,83 @@ async function getGaps(locale: Locale, where: Prisma.RoleSkillWhereInput): Promi
   return getSkillGaps(rated);
 }
 
-/** The only way pages get dashboard data. */
-export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashboard> {
-  const trainee = await loadTrainee({});
+/** Who else can read a trainee's dashboard. */
+async function getViewers(locale: Locale, trainee: Viewer): Promise<Viewers> {
+  const people = await getDb().person.findMany({
+    where: readableStaff(trainee),
+    orderBy: byName,
+    select: { role: true, ...names },
+  });
+  const named = (role: "mentor" | "admin") =>
+    people.filter((person) => person.role === role).map((p) => pick(locale, p.nameEn, p.nameAr));
+  return { mentors: named("mentor"), admins: named("admin") };
+}
+
+/** A trainee's name, or undefined when the viewer may not read them. */
+export async function getTraineeName(locale: Locale, viewer: Viewer, traineeId: string) {
+  const trainee = await getDb().person.findFirst({
+    where: { AND: [readableTrainees(viewer), { id: traineeId }] },
+    select: names,
+  });
+  return trainee ? pick(locale, trainee.nameEn, trainee.nameAr) : undefined;
+}
+
+/** The trainees a mentor or the admin may read, each with their main path. */
+export async function getTraineeList(locale: Locale, viewer: Viewer): Promise<TraineeSummary[]> {
+  const trainees = await getDb().person.findMany({
+    where: readableTrainees(viewer),
+    orderBy: byName,
+    select: {
+      id: true,
+      ...names,
+      paths: {
+        where: { AND: [readablePaths(viewer), { kind: { not: "self_learning" } }] },
+        select: {
+          titleEn: true,
+          titleAr: true,
+          bigSteps: { select: { steps: { select: { status: true } } } },
+        },
+      },
+    },
+  });
+  return trainees.map(({ id, nameEn, nameAr, paths: [path] }) => ({
+    id,
+    name: pick(locale, nameEn, nameAr),
+    path: path && {
+      title: pick(locale, path.titleEn, path.titleAr),
+      progress: getProgress(path.bigSteps.flatMap((bigStep) => bigStep.steps)),
+    },
+  }));
+}
+
+/**
+ * A trainee's dashboard, their own unless `traineeId` says whose. Undefined when the viewer may
+ * not read that trainee, exactly as when there is none.
+ */
+export async function getTraineeDashboard(
+  locale: Locale,
+  viewer: Viewer,
+  traineeId = viewer.id,
+): Promise<TraineeDashboard | undefined> {
+  const trainee = await loadTrainee(viewer, traineeId, {});
+  if (!trainee) return undefined;
   const today = toDay(new Date());
 
   const main = trainee.paths.find(({ kind }) => kind !== "self_learning");
-  if (!main) throw new Error(`Trainee "${traineeId}" has no learning path. Run npm run db:seed.`);
-  const [skillGaps, latestFeedback] = await Promise.all([
-    getGaps(locale, {}),
-    getLatestFeedback(locale),
+  const [skillGaps, latestFeedback, viewers] = await Promise.all([
+    getGaps(locale, viewer, traineeId, {}),
+    getLatestFeedback(locale, viewer, traineeId),
+    // A trainee can only be here on their own dashboard.
+    viewer.role === "trainee" ? getViewers(locale, viewer) : undefined,
   ]);
 
   return {
     today,
     traineeName: pick(locale, trainee.nameEn, trainee.nameAr),
-    path: toPathView(main, locale, today),
+    path: main && toPathView(main, locale, today),
     skillGaps,
     latestFeedback,
+    viewers,
     tracks: trainee.paths
       .filter(({ kind }) => kind === "self_learning")
       .map((track) => toPathView(track, locale, today)),
@@ -273,39 +350,55 @@ export async function getTraineeDashboard(locale: Locale): Promise<TraineeDashbo
 
 // `cache` lets a page and its metadata share one load within a request.
 
-/** One of the current trainee's self-learning tracks, or undefined when they have no such track. */
-export const getTrack = cache(async (locale: Locale, trackId: string): Promise<PathView | undefined> => {
-  // Build step 4 adds the access check here, so a private track never reaches anyone else.
-  const [track] = (await loadTrainee({ id: trackId, kind: "self_learning" })).paths;
-  return track && toPathView(track, locale, toDay(new Date()));
-});
+/** One self-learning track, or undefined when the viewer can read no such track of that trainee. */
+export const getTrack = cache(
+  async (
+    locale: Locale,
+    viewer: Viewer,
+    trackId: string,
+    traineeId: string = viewer.id,
+  ): Promise<PathView | undefined> => {
+    const trainee = await loadTrainee(viewer, traineeId, { id: trackId, kind: "self_learning" });
+    const track = trainee?.paths[0];
+    return track && toPathView(track, locale, toDay(new Date()));
+  },
+);
 
 /** One big step of the main path, or of a track when its id is given, with what belongs to it. */
-export const getBigStep = cache(async (locale: Locale, bigStepId: string, trackId?: string) => {
-  const [row] = (
-    await loadTrainee(
+export const getBigStep = cache(
+  async (
+    locale: Locale,
+    viewer: Viewer,
+    bigStepId: string,
+    trackId?: string,
+    traineeId: string = viewer.id,
+  ) => {
+    const trainee = await loadTrainee(
+      viewer,
+      traineeId,
       trackId === undefined
         ? { kind: { not: "self_learning" }, bigSteps: { some: { id: bigStepId } } }
         : // The same limit as getTrack's, so a track's access check covers this page too.
           { id: trackId, kind: "self_learning" },
-    )
-  ).paths;
-  const source = row?.bigSteps.find(({ id }) => id === bigStepId);
-  if (!source) return undefined;
+    );
+    const row = trainee?.paths[0];
+    const source = row?.bigSteps.find(({ id }) => id === bigStepId);
+    if (!row || !source) return undefined;
 
-  const today = toDay(new Date());
-  const path = toPathView(row, locale, today);
-  const skillIds = source.steps.flatMap(({ skill }) => (skill ? [skill.id] : []));
-  const [skillGaps, latestFeedback] = await Promise.all([
-    getGaps(locale, { skillId: { in: skillIds } }),
-    getLatestFeedback(locale, bigStepId),
-  ]);
+    const today = toDay(new Date());
+    const path = toPathView(row, locale, today);
+    const skillIds = source.steps.flatMap(({ skill }) => (skill ? [skill.id] : []));
+    const [skillGaps, latestFeedback] = await Promise.all([
+      getGaps(locale, viewer, traineeId, { skillId: { in: skillIds } }),
+      getLatestFeedback(locale, viewer, traineeId, bigStepId),
+    ]);
 
-  return {
-    today,
-    path,
-    bigStep: path.bigSteps.find(({ id }) => id === bigStepId)!,
-    latestFeedback,
-    skillGaps,
-  };
-});
+    return {
+      today,
+      path,
+      bigStep: path.bigSteps.find(({ id }) => id === bigStepId)!,
+      latestFeedback,
+      skillGaps,
+    };
+  },
+);

@@ -9,10 +9,16 @@ import { useProgressText } from "@/components/path-block";
 import type { getBigStep } from "@/lib/dashboard/get-trainee-dashboard";
 import { formatDate } from "@/lib/format";
 
-type Props = NonNullable<Awaited<ReturnType<typeof getBigStep>>>;
+type Props = NonNullable<Awaited<ReturnType<typeof getBigStep>>> & {
+  /** Given when a mentor or the admin is reading: links stay under the trainee's address. */
+  traineeId?: string;
+};
 
 /** One big step's own page: its line of steps and the sections that belong to it. */
-export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }: Props) {
+export function BigStepPage(props: Props) {
+  const { today, path, bigStep, latestFeedback, skillGaps, traineeId } = props;
+  const other = traineeId !== undefined;
+  const root = other ? `/dashboard/trainees/${traineeId}` : "/dashboard";
   const t = useTranslations("pathBlock");
   const progressText = useProgressText();
   const locale = useLocale();
@@ -27,7 +33,7 @@ export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }:
 
   return (
     <div className="wrap-anywhere">
-      <BackLink href={path.kind === "self_learning" ? `/dashboard/tracks/${path.id}` : "/dashboard"}>
+      <BackLink href={path.kind === "self_learning" ? `${root}/tracks/${path.id}` : root}>
         {t.rich("backTo", { title: isolated(path.title) })}
       </BackLink>
       <section aria-labelledby={titleId}>
@@ -43,6 +49,7 @@ export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }:
           steps={steps}
           labelledBy={titleId}
           official={official}
+          other={other}
           start={bigStep.startDate && formatDate(bigStep.startDate, locale)}
         />
       </section>
@@ -53,6 +60,7 @@ export function BigStepPage({ today, path, bigStep, latestFeedback, skillGaps }:
         feedback={latestFeedback}
         skillGaps={skillGaps}
         inBigStep
+        other={other}
       />
     </div>
   );

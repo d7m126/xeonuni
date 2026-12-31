@@ -21,6 +21,8 @@ npm run dev
 
 Then open http://127.0.0.1:3000.
 
+The dashboard needs `VIEW_AS=on` in `.env` (as in `.env.example`) and a database on this computer; its "View as" menu switches between the sample people until login is built.
+
 With your own PostgreSQL, create an empty database first and put its address in `.env`.
 
 Do not seed through an SSH tunnel: its `localhost` address looks local but deletes a remote database.

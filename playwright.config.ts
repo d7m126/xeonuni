@@ -17,7 +17,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `node --import tsx tests/helpers/prepare.ts && npm start -- -p ${port}`,
-    env: { DATABASE_URL: process.env.DATABASE_URL },
+    // "View as" is off unless switched on.
+    env: { DATABASE_URL: process.env.DATABASE_URL, VIEW_AS: "on" },
     url: `http://127.0.0.1:${port}/en`,
     timeout: 180_000,
   },

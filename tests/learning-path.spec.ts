@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { find, linePages, open, pageName, stepPages } from "./helpers/pages";
 
 const languages = [
@@ -77,7 +77,7 @@ function lineState(page: Page, index: number, buttons = stepButtons(page)) {
 
 for (const { locale, dir, text } of languages) {
   test.describe(`learning path ${locale}`, () => {
-    const load = () => getTraineeDashboard(locale);
+    const load = () => omarsDashboard(locale);
     const words = text.learningPath;
 
     test("page returns 200 with translated title, name and progress, without errors", async ({ page }) => {
@@ -472,8 +472,9 @@ for (const { locale, dir, text } of languages) {
           if (width) await page.setViewportSize({ width, height: 700 });
           await open(page, locale, target.id, target.big);
           const count = await items(page).count();
-          // Skip link, home link, language switch and, except on the dashboard, the link back.
-          for (let i = 0; i < (target.id || target.big ? 4 : 3); i++) await page.keyboard.press("Tab");
+          // Skip link, home link, language switch, "view as", then the link back, or
+          // "Who can see this?" on the dashboard.
+          for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
           for (let index = 0; index < count; index++) {
             await page.keyboard.press("Tab");
             await expect(items(page).nth(index)).toBeFocused();

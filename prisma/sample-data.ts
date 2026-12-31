@@ -39,6 +39,7 @@ export const people: { id: string; name: Text; role: Role; jobRoleId?: string }[
   { id: "lina", name: { en: "Lina Hassan", ar: "لينا حسن" }, role: "trainee", jobRoleId: jobRole.id },
   { id: "khalid", name: { en: "Khalid Nasser", ar: "خالد ناصر" }, role: "mentor" },
   { id: "sara", name: { en: "Sara Ali", ar: "سارة علي" }, role: "mentor" },
+  { id: "noura", name: { en: "Noura Fahad", ar: "نورة فهد" }, role: "admin" },
 ];
 
 export const mentorAssignments = [

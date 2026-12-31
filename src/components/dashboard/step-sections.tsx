@@ -13,6 +13,7 @@ export function StepSections({
   feedback,
   skillGaps,
   inBigStep,
+  other,
   children,
 }: {
   steps: PathStep[];
@@ -22,6 +23,8 @@ export function StepSections({
   skillGaps: SkillRating[];
   /** A big step leaves out what it has nothing for. */
   inBigStep?: boolean;
+  /** A mentor or the admin is reading about the trainee, so the texts do not say "you". */
+  other?: boolean;
   children?: ReactNode;
 }) {
   const current = getStepToDo(steps);
@@ -35,6 +38,7 @@ export function StepSections({
         today={today}
         official={official}
         inBigStep={inBigStep}
+        other={other}
         className="rounded-lg bg-secondary p-5 text-foreground"
       />
       {(showFeedback || showSkills) && (
