@@ -39,7 +39,8 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done"
+    "progress": "{done} of {count, plural, one {{number} step} other {{number} steps}} done",
+    "noPath": "No learning path yet."
   },
   "pathBlock": {
     "kind": {
@@ -77,7 +78,18 @@
     "approvedTrack": "Approved. Your mentor and the admin supervise it, and the company counts it.",
     "goal": "<label>Goal:</label> {goal}",
     "bigStep": "Big step",
-    "backTo": "Back to {title}"
+    "backTo": "Back to {title}",
+    "other": {
+      "track": {
+        "shared": "Mentors and the admin can see it and comment, but not change it. It is not official.",
+        "waiting_approval": "Mentors and the admin can see it. It is not official until one of them approves it.",
+        "official": "Approved. A mentor and the admin supervise it, and the company counts it."
+      },
+      "sharedPlan": {
+        "waiting_approval": "Mentors and the admin can see it. It is not official until one of them approves it.",
+        "official": "Mentors and the admin can see it."
+      }
+    }
   },
   "learningPath": {
     "empty": "No steps yet.",
@@ -101,7 +113,9 @@
     "returnedStep": "Returned step",
     "start": "Start",
     "end": "End",
-    "doneOf": "{done} of {total} done"
+    "doneOf": "{done} of {total} done",
+    "returnedOther": "Returned",
+    "returnedStepOther": "Returned step"
   },
   "nextStep": {
     "title": "What to do now",
@@ -114,7 +128,13 @@
     "returned": "Your mentor returned “{title}”. It needs your changes.",
     "returnedCurrent": "Your mentor returned this step. It needs your changes.",
     "targetDate": "Target date: {date}",
-    "waitingBigStep": "Nothing to do in this big step right now."
+    "waitingBigStep": "Nothing to do in this big step right now.",
+    "titleOther": "Next step",
+    "allDoneOther": "All the steps are finished.",
+    "waitingOther": "Nothing to do on the path right now. The work is waiting for review.",
+    "waitingBigStepOther": "Nothing to do in this big step right now.",
+    "returnedOther": "A mentor returned “{title}”. It needs changes.",
+    "returnedCurrentOther": "A mentor returned this step. It needs changes."
   },
   "feedback": {
     "title": "Latest feedback",
@@ -131,6 +151,33 @@
     "next": "Next: {title}",
     "allDone": "All steps done",
     "none": "You have no self-learning tracks yet.",
-    "back": "Back to dashboard"
+    "back": "Back to dashboard",
+    "titleOther": "Self-learning tracks",
+    "noneOther": "No self-learning tracks yet."
+  },
+  "trainees": {
+    "mine": "My trainees",
+    "all": "All trainees",
+    "noneMine": "No trainees are assigned to you yet.",
+    "noneAll": "There are no trainees yet.",
+    "noPath": "No learning path yet.",
+    "backMine": "Back to my trainees",
+    "backAll": "Back to all trainees"
+  },
+  "viewAs": {
+    "label": "View as",
+    "groups": {
+      "trainee": "Trainees",
+      "mentor": "Mentors",
+      "admin": "Admin"
+    },
+    "note": "Sample people, until login is built"
+  },
+  "whoCanSee": {
+    "title": "Who can see this?",
+    "mentors": "{count, plural, one {Your mentor:} other {Your mentors:}}",
+    "noMentor": "No mentor is assigned to you yet.",
+    "admins": "{count, plural, one {The admin:} other {The admins:}}",
+    "private": "Your private tracks are visible only to you."
   }
 }

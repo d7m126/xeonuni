@@ -2,6 +2,7 @@
 import { companyTimeZone } from "../src/config/time-zone";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { createAdapter } from "../src/lib/db-adapter";
+import { localDatabaseUrl } from "../src/lib/local-database";
 import * as data from "./sample-data";
 
 try {
@@ -10,23 +11,16 @@ try {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 
-const localHosts = ["localhost", "127.0.0.1", "[::1]", "::1"];
-
 /** The database's address, only if it is on this computer: seeding deletes everything in it. */
-function localDatabaseUrl() {
-  const url = URL.parse(process.env.DATABASE_URL ?? "");
-  // A `host` query parameter overrides the address's own host, so each one must be local too.
-  const isLocal =
-    url !== null &&
-    ["postgres:", "postgresql:"].includes(url.protocol) &&
-    [url.hostname, ...url.searchParams.getAll("host")].every((host) => localHosts.includes(host));
-  if (!isLocal) {
+function seedDatabaseUrl() {
+  const url = localDatabaseUrl(process.env.DATABASE_URL);
+  if (url === undefined) {
     console.error(
       "Not seeding: it deletes all data, so DATABASE_URL must point to a PostgreSQL database on this computer (localhost, 127.0.0.1 or ::1).",
     );
     process.exit(1);
   }
-  return url.href;
+  return url;
 }
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: companyTimeZone }).format(new Date());
@@ -48,7 +42,7 @@ const names = ({ en, ar }: data.Text) => ({ nameEn: en, nameAr: ar });
 const titles = ({ en, ar }: data.Text) => ({ titleEn: en, titleAr: ar });
 
 async function main() {
-  const db = new PrismaClient({ adapter: createAdapter(localDatabaseUrl()) });
+  const db = new PrismaClient({ adapter: createAdapter(seedDatabaseUrl()) });
 
   try {
     await db.$transaction(

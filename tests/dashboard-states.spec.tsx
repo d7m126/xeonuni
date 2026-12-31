@@ -13,7 +13,7 @@ import { SkillGaps } from "../src/components/dashboard/skill-gaps";
 import { Tracks } from "../src/components/dashboard/tracks";
 import { LearningPath, type LineStep } from "../src/components/learning-path";
 import { PathBlock } from "../src/components/path-block";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { daysBetween, isReturned } from "../src/lib/dashboard/progress";
 import type { BigStep, PathKindAndState, PathStep, PathView, StepStatus } from "../src/lib/dashboard/types";
 
@@ -783,7 +783,7 @@ for (const locale of ["en", "ar"] as const) {
     }
 
     test("no sample track's card says overdue or returned", async () => {
-      const { tracks } = await getTraineeDashboard(locale);
+      const { tracks } = await omarsDashboard(locale);
       const shown = lines(locale, createElement(Tracks, { tracks }));
       expect(tracks).toHaveLength(4);
       for (const key of ["overdue", "returned", "overdueStep", "returnedStep"] as const) {

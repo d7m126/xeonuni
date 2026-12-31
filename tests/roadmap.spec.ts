@@ -1,7 +1,7 @@
 // The 26-week roadmap in the sample data, and how its many-line descriptions show.
 import { expect, test } from "@playwright/test";
 import * as sample from "../prisma/sample-data";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { open } from "./helpers/pages";
 
 const company = sample.paths.find((path) => path.id === "company")!;
@@ -63,7 +63,7 @@ test.describe("roadmap data", () => {
 
 for (const [locale, direction] of [["en", "ltr"], ["ar", "rtl"]] as const) {
   test(`${locale}: a week's description shows line by line, without sideways scroll`, async ({ page }) => {
-    const { path } = await getTraineeDashboard(locale);
+    const { path } = await omarsDashboard(locale);
     for (const [month, week] of [["month-3", "week-10"], ["month-6", "week-26"]]) {
       const bigStep = path.bigSteps.find((b) => b.id === month)!;
       const index = bigStep.steps.findIndex((s) => s.id === week);

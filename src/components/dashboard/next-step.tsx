@@ -14,6 +14,7 @@ export function NextStep({
   today,
   official,
   inBigStep,
+  other,
   className,
 }: {
   steps: PathStep[];
@@ -22,6 +23,8 @@ export function NextStep({
   official: boolean;
   /** The steps are one big step's, not the whole path's. */
   inBigStep?: boolean;
+  /** Someone else is reading about the trainee. */
+  other?: boolean;
   className?: string;
 }) {
   const t = useTranslations("nextStep");
@@ -33,7 +36,7 @@ export function NextStep({
   const count = Math.abs(days);
 
   return (
-    <Section title={t("title")} className={className}>
+    <Section title={t(other ? "titleOther" : "title")} className={className}>
       {current ? (
         <>
           <p className="mt-2 text-2xl leading-snug font-bold"><UserText>{current.title}</UserText></p>
@@ -61,8 +64,10 @@ export function NextStep({
           {steps.length === 0
             ? tPath("empty")
             : steps.every((step) => step.status === "done")
-              ? t("allDone")
-              : t(inBigStep ? "waitingBigStep" : "waiting")}
+              ? t(other ? "allDoneOther" : "allDone")
+              : inBigStep
+                ? t(other ? "waitingBigStepOther" : "waitingBigStep")
+                : t(other ? "waitingOther" : "waiting")}
         </p>
       )}
       {returned.map((step) => (
@@ -70,8 +75,8 @@ export function NextStep({
           <Undo2 aria-hidden className="mt-1 size-4 shrink-0 rtl:-scale-x-100" />
           <span>
             {step === current
-              ? t("returnedCurrent")
-              : t.rich("returned", { title: isolated(step.title) })}
+              ? t(other ? "returnedCurrentOther" : "returnedCurrent")
+              : t.rich(other ? "returnedOther" : "returned", { title: isolated(step.title) })}
           </span>
         </p>
       ))}

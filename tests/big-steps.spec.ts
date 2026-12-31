@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { address, find, open, pageName, pathPages, stepPages } from "./helpers/pages";
 
 const languages = [
@@ -65,7 +65,7 @@ const fromStartEdge = (page: Page, index: number) =>
   }, index);
 
 for (const { locale, dir, text, other } of languages) {
-  const load = () => getTraineeDashboard(locale);
+  const load = () => omarsDashboard(locale);
   const messages = text as typeof en;
   const goal = locale === "en" ? "Goal:" : "الهدف:";
   const words = text.learningPath;
@@ -118,8 +118,9 @@ for (const { locale, dir, text, other } of languages) {
             await open(page, locale, target.id);
             const link = links(page).nth(index);
             if (use === "the keyboard") {
-              // Skip link, home link, language switch and, on a track page, the link back.
-              for (let i = 0; i < (target.id ? 4 : 3) + index + 1; i++) await page.keyboard.press("Tab");
+              // Skip link, home link, language switch, "view as", then the link back on a track page
+              // or "Who can see this?" on the dashboard.
+              for (let i = 0; i < 5 + index + 1; i++) await page.keyboard.press("Tab");
               await expect(link).toBeFocused();
               await expect(link).toBeInViewport();
               await page.keyboard.press("Enter");
@@ -224,7 +225,7 @@ for (const { locale, dir, text, other } of languages) {
       test(`${pageName(target)}: the way back and the language switch`, async ({ page }) => {
         const errors = watchErrors(page);
         const { path } = find(await load(), target);
-        const next = find(await getTraineeDashboard(other.locale), target).bigStep;
+        const next = find(await omarsDashboard(other.locale), target).bigStep;
         await open(page, locale, target.id, target.big);
         await page.getByRole("link", { name: other.name }).click();
         await expect(page).toHaveURL(address(other.locale, target.id, target.big));
@@ -237,7 +238,7 @@ for (const { locale, dir, text, other } of languages) {
           const back = page.getByRole("main").getByRole("link");
           if (use === "click") await back.click();
           else {
-            for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+            for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
             await expect(back).toBeFocused();
             await page.keyboard.press("Enter");
           }
@@ -380,8 +381,8 @@ for (const { locale, dir, text, other } of languages) {
           .toBeLessThanOrEqual(1);
         expect(await cuts(page)).toEqual({ whole: 3, cut: [] });
       }
-      // Skip link, home link, language switch, then the big steps, and back again.
-      for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+      // Skip link, home link, language switch, "view as", "Who can see this?", then the big steps, and back again.
+      for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
       for (const [key, index] of [["Tab", 0], ["Tab", 1], ["Tab", 2], ["Tab", 3], ["Tab", 4], ["Tab", 5], ["Shift+Tab", 4], ["Shift+Tab", 3], ["Shift+Tab", 2], ["Shift+Tab", 1], ["Shift+Tab", 0]] as const) {
         await page.keyboard.press(key);
         await expect(items(page).nth(index)).toBeFocused();

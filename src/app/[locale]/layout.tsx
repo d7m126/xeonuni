@@ -31,6 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LocaleLayout({
   children,
   params,
+  viewAs,
 }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
@@ -50,7 +51,7 @@ export default async function LocaleLayout({
           >
             {t("skipToContent")}
           </a>
-          <SiteHeader />
+          <SiteHeader viewAs={viewAs} />
           <main
             id="main"
             tabIndex={-1}

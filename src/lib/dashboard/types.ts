@@ -77,11 +77,24 @@ export type Feedback = MentorComment & {
   mentorName: string;
 };
 
+/** The names of those besides the trainee who can read their dashboard. */
+export type Viewers = { mentors: string[]; admins: string[] };
+
 export type TraineeDashboard = {
   today: DateString;
   traineeName: string;
-  path: PathView;
+  /** Missing until someone sets one. */
+  path?: PathView;
   skillGaps: SkillRating[];
   latestFeedback?: Feedback;
   tracks: PathView[];
+  /** Only on the trainee's own dashboard. */
+  viewers?: Viewers;
+};
+
+/** One trainee in a mentor's or the admin's list. */
+export type TraineeSummary = {
+  id: string;
+  name: string;
+  path?: { title: string; progress: { done: number; total: number } };
 };

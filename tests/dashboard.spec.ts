@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { find, linePages, open, pageName, pathPages, stepPages, trackPages } from "./helpers/pages";
 
 const languages = [
@@ -60,7 +60,7 @@ function expectNoSkippedLevel(levels: number[]) {
 
 for (const { locale, text } of languages) {
   test.describe(`dashboard sections ${locale}`, () => {
-    const load = () => getTraineeDashboard(locale);
+    const load = () => omarsDashboard(locale);
     const messages = text as typeof en;
 
     test("sections are in order and heading levels never skip", async ({ page }) => {
@@ -274,9 +274,11 @@ for (const { locale, text } of languages) {
       const controls = page.locator(
         'a, button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"]), [onclick]',
       );
-      const expectOnly = async (links: number, buttons: number) => {
-        // Skip link, home link, language switch.
-        await expect(controls).toHaveCount(3 + links + buttons);
+      const expectOnly = async (links: number, buttons: number, summaries = 0) => {
+        // Skip link, home link, language switch and "view as"; "Who can see this?" on the dashboard.
+        await expect(controls).toHaveCount(4 + summaries + links + buttons);
+        await expect(page.getByRole("banner").locator("button")).toHaveCount(1);
+        await expect(page.getByRole("main").locator("summary")).toHaveCount(summaries);
         await expect(page.getByRole("banner").locator("a")).toHaveCount(2);
         await expect(page.getByRole("link", { name: text.app.skipToContent })).toHaveCount(1);
         await expect(stepButtons(page)).toHaveCount(buttons);
@@ -286,7 +288,7 @@ for (const { locale, text } of languages) {
           .getByRole("main")
           .locator("*")
           .evaluateAll((all) =>
-            all.filter((e) => getComputedStyle(e).cursor === "pointer" && !e.closest("a, button")).length,
+            all.filter((e) => getComputedStyle(e).cursor === "pointer" && !e.closest("a, button, summary")).length,
           );
         expect(pointers).toBe(0);
       };
@@ -294,7 +296,7 @@ for (const { locale, text } of languages) {
       for (const { id, items } of pathPages) {
         await open(page, locale, id);
         await expect(bigLinks(page)).toHaveCount(items);
-        await expectOnly(items + (id ? 1 : trackPages.length), 0);
+        await expectOnly(items + (id ? 1 : trackPages.length), 0, id ? 0 : 1);
       }
       for (const { id, big, steps } of stepPages) {
         await open(page, locale, id, big);
