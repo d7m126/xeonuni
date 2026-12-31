@@ -1,4 +1,4 @@
-// Empties the app's tables and fills them with the invented sample data.
+// Empties the app's tables and fills them with the sample data.
 import { companyTimeZone } from "../src/config/time-zone";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { createAdapter } from "../src/lib/db-adapter";

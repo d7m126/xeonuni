@@ -3,7 +3,7 @@ import type { TraineeDashboard } from "../../src/lib/dashboard/types";
 
 /** The pages with a line of big steps: the dashboard (the company path), then each track. */
 export const pathPages = [
-  { id: undefined, items: 4 },
+  { id: undefined, items: 6 },
   { id: "design", items: 2 },
   { id: "speaking", items: 2 },
   { id: "terminal", items: 2 },
@@ -14,10 +14,12 @@ export const trackPages = pathPages.slice(1) as readonly { id: string; items: nu
 
 /** Every big step's own page, with its line of steps. `id` is the track's; none for the company path. */
 export const stepPages: readonly { id?: string; big: string; steps: number }[] = [
-  { big: "get-ready", steps: 2 },
-  { big: "web-pages", steps: 3 },
-  { big: "data-tests", steps: 2 },
-  { big: "final-project", steps: 1 },
+  { big: "month-1", steps: 4 },
+  { big: "month-2", steps: 4 },
+  { big: "month-3", steps: 5 },
+  { big: "month-4", steps: 4 },
+  { big: "month-5", steps: 4 },
+  { big: "month-6", steps: 5 },
   { id: "design", big: "basics", steps: 2 },
   { id: "design", big: "practice-design", steps: 2 },
   { id: "speaking", big: "prepare", steps: 2 },

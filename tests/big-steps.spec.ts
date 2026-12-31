@@ -22,6 +22,9 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+/** Titles such as "Express + TypeScript" hold characters that mean something in a pattern. */
+const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const links = (page: Page) => page.locator("main ol > li > a");
 const items = (page: Page) => page.locator("main ol > li > :is(a, button)");
 const pageOverflow = (page: Page) =>
@@ -87,7 +90,7 @@ for (const { locale, dir, text, other } of languages) {
           ].filter(Boolean) as string[];
           const progress = t("doneOf", { done: String(bigStep.progress.done), total: String(bigStep.progress.total) });
           for (const word of [bigStep.title, words.status[bigStep.status], progress, ...marks]) {
-            await expect(link).toHaveAccessibleName(new RegExp(word));
+            await expect(link).toHaveAccessibleName(new RegExp(escaped(word)));
           }
           await expect(link.getByText(progress, { exact: true })).toBeVisible();
           for (const word of [words.overdueStep, words.returnedStep]) {
@@ -97,7 +100,7 @@ for (const { locale, dir, text, other } of languages) {
           else await expect(link).not.toHaveAttribute("aria-current");
         }
         if (!id) {
-          expect(await links(page).nth(1).innerText()).toContain(locale === "en" ? "0 of 3 done" : "أُنجز 0 من 3");
+          expect(await links(page).nth(2).innerText()).toContain(locale === "en" ? "0 of 5 done" : "أُنجز 0 من 5");
         }
         expect(errors).toEqual([]);
       });
@@ -182,15 +185,14 @@ for (const { locale, dir, text, other } of languages) {
 
         // Feedback, hint and skills, as this big step has them.
         const has = {
-          "get-ready": { feedback: true, skills: [] },
-          "web-pages": { feedback: true, skills: ["accessibility", "css", "typescript"] },
-          "data-tests": { feedback: false, skills: ["typescript"] },
+          "month-1": { feedback: true, skills: ["accessibility", "css"] },
+          "month-3": { feedback: true, skills: ["typescript"] },
           basics: { feedback: false, skills: ["accessibility"] },
           use: { feedback: false, skills: ["accessibility"] },
         }[target.big] ?? { feedback: false, skills: [] };
         await expect(page.getByRole("heading", { name: text.feedback.title })).toHaveCount(has.feedback ? 1 : 0);
         if (has.feedback) {
-          const quote = target.big === "web-pages"
+          const quote = target.big === "month-3"
             ? path.steps.find((s) => s.returned)!.returned!.comment
             : "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها."; // typed in Arabic, shown as typed
           const mentor = locale === "en" ? "Khalid Nasser" : "خالد ناصر";
@@ -270,15 +272,15 @@ for (const { locale, dir, text, other } of languages) {
 
     for (const [name, path] of [
       ["an unknown big step", "steps/nope"],
-      ["a step's id", "steps/form"],
+      ["a step's id", "steps/week-10"],
       ["__proto__", "steps/__proto__"],
       ["a track's big step on the main path", "steps/basics"],
       ["no big step", "steps"],
       ["an unknown big step of a track", "tracks/design/nope"],
       ["another track's big step", "tracks/design/prepare"],
-      ["the main path's big step on a track", "tracks/design/get-ready"],
+      ["the main path's big step on a track", "tracks/design/month-1"],
       ["an unknown track", "tracks/nope/basics"],
-      ["the company path as a track", "tracks/company/get-ready"],
+      ["the company path as a track", "tracks/company/month-1"],
       ["one level too many", "tracks/design/basics/color"],
     ]) {
       test(`${name} gives the translated not-found page`, async ({ page }) => {
@@ -329,27 +331,13 @@ for (const { locale, dir, text, other } of languages) {
       test(`the line starts at the item before the current one at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 700 });
         const errors = watchErrors(page);
-        // In the sample data every current item is first or second, so the start is the first item.
-        for (const target of [{ big: undefined }, { big: "web-pages" }]) {
-          await open(page, locale, undefined, target.big);
+        // Month 3's current week is its second; the dashboard's current month is the third.
+        for (const [big, anchor] of [["month-3", 0], [undefined, 1]] as const) {
+          await open(page, locale, undefined, big);
           await expect(page.locator("main li[data-anchor]")).toHaveCount(1);
-          await expect(page.locator("main li").first()).toHaveAttribute("data-anchor", "true");
-          await expect.poll(async () => Math.abs(await fromStartEdge(page, 0))).toBeLessThanOrEqual(1);
+          await expect(page.locator("main ol > li").nth(anchor)).toHaveAttribute("data-anchor", "true");
+          await expect.poll(async () => Math.abs(await fromStartEdge(page, anchor))).toBeLessThanOrEqual(1);
         }
-        // To see the line scroll, the mark is moved to the second of four items before the
-        // page's scripts run, as if the third were current.
-        await page.addInitScript(() => {
-          new MutationObserver((_, observer) => {
-            const list = document.querySelector("main ol");
-            // The whole list is there once something follows it.
-            if (!list || list.children.length < 4) return;
-            list.querySelector("[data-anchor]")?.removeAttribute("data-anchor");
-            list.children[1].setAttribute("data-anchor", "true");
-            observer.disconnect();
-          }).observe(document, { childList: true, subtree: true });
-        });
-        await open(page, locale);
-        await expect.poll(async () => Math.abs(await fromStartEdge(page, 1))).toBeLessThanOrEqual(1);
         // Snapping does not move it afterwards.
         await page.waitForTimeout(500);
         expect(Math.abs(await fromStartEdge(page, 1))).toBeLessThanOrEqual(1);
@@ -365,7 +353,7 @@ for (const { locale, dir, text, other } of languages) {
     test("a partial swipe settles on an item's edge, and Tab still shows the whole item, at 375px", async ({ page }) => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 375, height: 700 });
-      // The company's line of four big steps is the sample line that scrolls.
+      // The company's line of six big steps scrolls, and opens one item along, before the current one.
       await open(page, locale);
       const scroller = page.locator("main ol").locator("..");
       const item = (await items(page).first().locator("..").boundingBox())!.width;
@@ -379,7 +367,7 @@ for (const { locale, dir, text, other } of languages) {
         );
       // The opening position holds.
       await page.waitForTimeout(500);
-      expect(await position()).toBeLessThanOrEqual(1);
+      expect(Math.abs((await position()) - item)).toBeLessThanOrEqual(1);
       for (const [to, rests] of [
         [0.3, 0],
         [0.7, 1],
@@ -394,7 +382,7 @@ for (const { locale, dir, text, other } of languages) {
       }
       // Skip link, home link, language switch, then the big steps, and back again.
       for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
-      for (const [key, index] of [["Tab", 0], ["Tab", 1], ["Tab", 2], ["Tab", 3], ["Shift+Tab", 2], ["Shift+Tab", 1], ["Shift+Tab", 0]] as const) {
+      for (const [key, index] of [["Tab", 0], ["Tab", 1], ["Tab", 2], ["Tab", 3], ["Tab", 4], ["Tab", 5], ["Shift+Tab", 4], ["Shift+Tab", 3], ["Shift+Tab", 2], ["Shift+Tab", 1], ["Shift+Tab", 0]] as const) {
         await page.keyboard.press(key);
         await expect(items(page).nth(index)).toBeFocused();
         await expect.poll(async () => (await cuts(page)).cut).toEqual([]);

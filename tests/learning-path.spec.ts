@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
+import * as sample from "../prisma/sample-data";
 import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
 import { find, linePages, open, pageName, stepPages } from "./helpers/pages";
 
@@ -33,8 +34,8 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-// The company's "Build web pages": three steps, the current one in the middle, one returned.
-const main = { big: "web-pages", steps: 3 };
+// The company's month 3: five steps, the current one second (overdue), then a returned one.
+const main = { big: "month-3", steps: 5 };
 const openMain = (page: Page, locale: string) => open(page, locale, undefined, main.big);
 
 /** The page's one line: of big steps on a path's page, of steps on a big step's page. */
@@ -95,9 +96,9 @@ for (const { locale, dir, text } of languages) {
       const t = createTranslator({ locale, messages: text as typeof en, namespace: "dashboard" });
       const main = page.getByRole("main");
       await expect(main.getByText(text.pathBlock.kind.company, { exact: true })).toBeVisible();
-      await expect(main.getByText(t("progress", { done: "2", count: 8, number: "8" }), { exact: true })).toBeVisible();
+      await expect(main.getByText(t("progress", { done: "8", count: 26, number: "26" }), { exact: true })).toBeVisible();
       await expect(main.getByText(`${locale === "en" ? "Goal:" : "الهدف:"} ${path.goal}`, { exact: true })).toBeVisible();
-      if (locale === "en") await expect(main.getByText("2 of 8 steps done")).toBeVisible();
+      if (locale === "en") await expect(main.getByText("8 of 26 steps done")).toBeVisible();
 
       // No untranslated key names on screen.
       expect(await page.locator("body").innerText()).not.toMatch(/\b(dashboard|learningPath|pathBlock|tracks|nextStep|home)\.\w+/);
@@ -141,7 +142,7 @@ for (const { locale, dir, text } of languages) {
           returned += Number(!!step.returned);
           // Screen readers hear everything.
           for (const said of [step.title, status, ...date, ...marks]) {
-            await expect(button).toHaveAccessibleName(new RegExp(said));
+            await expect(button).toHaveAccessibleName(new RegExp(said.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
           }
           // On screen: what is not tucked away for screen readers only.
           const seen = await button.evaluate((element) => {
@@ -170,7 +171,7 @@ for (const { locale, dir, text } of languages) {
       // The first step is at the reading start: right in Arabic, left in English.
       const xs = await buttons.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().x));
       expect(xs).toEqual([...xs].sort((a, b) => (dir === "rtl" ? b - a : a - b)));
-      expect(new Set(xs).size).toBe(3);
+      expect(new Set(xs).size).toBe(main.steps);
     });
 
     test("no step is open first; click, Enter and Space open and change the details", async ({ page }) => {
@@ -370,7 +371,7 @@ for (const { locale, dir, text } of languages) {
           }),
         );
       }
-      expect(shapes).toHaveLength(17);
+      expect(shapes).toHaveLength(19);
       expect(shapes[0]).toMatchObject({ lists: 1, labelled: true });
       for (const shape of shapes.slice(1)) expect(shape).toEqual(shapes[0]);
     });
@@ -461,7 +462,11 @@ for (const { locale, dir, text } of languages) {
         }
         expect(await idProblems(page)).toEqual({ repeated: [], missing: [] });
       }
-      expect([notes, links]).toEqual([1, 2]);
+      // Every one of Omar's links in the sample data was looked at.
+      const sampleLinks = sample.paths
+        .filter((path) => path.traineeId === "omar")
+        .flatMap((path) => path.bigSteps.flatMap((bigStep) => bigStep.steps.filter((step) => step.link)));
+      expect([notes, links]).toEqual([1, sampleLinks.length]);
       expect(errors).toEqual([]);
     });
 
@@ -573,7 +578,7 @@ for (const { locale, dir, text } of languages) {
       test(`a line with one step shows both dates without overlap at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 700 });
         const data = await load();
-        for (const target of [{ big: "final-project" }, { id: "speaking", big: "present-talk" }]) {
+        for (const target of [{ id: "testing-habits", big: "use" }, { id: "speaking", big: "present-talk" }]) {
           const { bigStep } = find(data, target);
           await open(page, locale, target.id, target.big);
           await expect(stepButtons(page)).toHaveCount(1);
@@ -596,12 +601,13 @@ for (const { locale, dir, text } of languages) {
     test("in forced colors the big step's marks and focus can still be seen", async ({ page }) => {
       await page.emulateMedia({ forcedColors: "active" });
       await open(page, locale);
-      const link = items(page).nth(1);
+      const link = items(page).nth(2);
       for (const word of [words.overdueStep, words.returnedStep]) {
         await expect(link.getByText(word, { exact: true })).toBeVisible();
       }
       await expect(link.locator("svg").last()).toBeVisible();
       await items(page).first().focus();
+      await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       await expect(link).toBeFocused();
       await expect(link).not.toHaveCSS("outline-style", "none");
