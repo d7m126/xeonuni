@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { isolated } from "@/components/dashboard/isolated";
 import { BigStepLine } from "@/components/learning-path";
 import { UserText } from "@/components/user-text";
-import { isReturned } from "@/lib/dashboard/progress";
+import { countWaiting, isReturned } from "@/lib/dashboard/progress";
 import type { PathState, PathView } from "@/lib/dashboard/types";
 import { formatDate, formatNumber } from "@/lib/format";
 
@@ -101,6 +101,7 @@ export function PathBlock({
     }),
     overdue: steps.some((step) => step.isOverdue),
     returned: steps.some(isReturned),
+    waiting: other ? countWaiting(steps) : 0,
   }));
 
   return (

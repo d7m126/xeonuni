@@ -7,7 +7,7 @@ test.skip(({ isMobile }) => isMobile, "database rules do not depend on the scree
 
 const models = [
   "BigStep", "Feedback", "JobRole", "LearningPath", "MentorAssignment", "Person",
-  "RoleSkill", "Skill", "SkillRating", "Step", "StepReview",
+  "RoleSkill", "Skill", "SkillRating", "Step", "StepReview", "StepSubmission",
 ];
 const drift = ["migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code"];
 const arabic = "مراجعة إمكانية الوصول: ١٢٣، (HTML) «ممتاز»؟";
@@ -192,6 +192,26 @@ test("a returned review needs a comment that is not blank", async ({ db }) => {
   }
   await review("approved", null);
   expect((await review("returned", arabic)).comment).toBe(arabic);
+});
+
+test("a new step needs approval, and a submission holds something and gets one decision", async ({ db }) => {
+  const added = await step(db);
+  expect(added).toMatchObject({ needsApproval: true, completedAt: null });
+  const stepId = added.id;
+  const submit = (note: string | null, link: string | null) => insert(db, "StepSubmission", { stepId, note, link });
+  for (const [note, link] of [[null, null], ["", null], ["  \n\t", null], [null, " "], ["Work", ""]] as const) {
+    await refused(db, () => submit(note, link), CHECK, "StepSubmission_content_check");
+  }
+  await submit(null, "https://example.com");
+  const sent = await submit(arabic, null);
+  const reviewerId = (await person(db, "mentor")).id;
+  const review = (submissionId: string | null) =>
+    insert(db, "StepReview", { stepId, submissionId, reviewerId, decision: "approved" });
+  await review(sent.id);
+  await refused(db, () => review(sent.id), UNIQUE, "StepReview_submissionId_key");
+  // Reviews from before submissions have none, and there can be several.
+  await review(null);
+  await review(null);
 });
 
 test("a hint and its author go together", async ({ db }) => {

@@ -3,18 +3,19 @@
 import {
   Check,
   Circle,
-  ExternalLink,
   Hourglass,
   PencilLine,
   TriangleAlert,
   Undo2,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FocusEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type Drafts, StepReview, WebLink } from "@/components/step-review";
 import { UserText } from "@/components/user-text";
 import { Link } from "@/i18n/navigation";
 import { isReturned } from "@/lib/dashboard/progress";
 import type { PathStep, StepStatus } from "@/lib/dashboard/types";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const statusStyles: Record<StepStatus, { Icon: typeof Check; marker: string }> = {
@@ -28,10 +29,7 @@ const statusStyles: Record<StepStatus, { Icon: typeof Check; marker: string }> =
 };
 
 /** A step ready to show. Dates arrive as text, formatted on the server. */
-export type LineStep = Omit<PathStep, "dueDate" | "returned"> & {
-  due?: string;
-  returned?: { comment: string; date: string };
-};
+export type LineStep = Omit<PathStep, "dueDate"> & { due?: string };
 
 /** The current, overdue and returned labels of a step, or of a big step or track. */
 export function StepFlags({
@@ -40,6 +38,7 @@ export function StepFlags({
   returned,
   wholeTrack,
   other,
+  waiting,
   className,
 }: {
   current?: boolean;
@@ -49,9 +48,12 @@ export function StepFlags({
   wholeTrack?: boolean;
   /** Someone else is reading, so nothing was returned to "you". */
   other?: boolean;
+  /** How many steps wait for review, shown to mentors and the admin. */
+  waiting?: number;
   className?: string;
 }) {
   const t = useTranslations("learningPath");
+  const locale = useLocale();
 
   return (
     <span className={cn("flex flex-wrap items-center gap-1 text-xs font-semibold", className)}>
@@ -72,6 +74,12 @@ export function StepFlags({
           {wholeTrack
             ? t(other ? "returnedStepOther" : "returnedStep")
             : t(other ? "returnedOther" : "returned")}
+        </span>
+      )}
+      {Boolean(waiting) && (
+        <span className="inline-flex items-center gap-1 text-primary">
+          <Hourglass aria-hidden className="size-3.5 shrink-0" />
+          {t("waitingCount", { number: formatNumber(waiting!, locale) })}
         </span>
       )}
     </span>
@@ -282,6 +290,7 @@ export type LineBigStep = LineItem & {
   progress: string;
   overdue: boolean;
   returned: boolean;
+  waiting?: number;
 };
 
 /** A path's big steps. Each one opens its own page of steps. */
@@ -318,6 +327,7 @@ export function BigStepLine({
               other={other}
               overdue={bigStep.overdue}
               returned={bigStep.returned}
+              waiting={bigStep.waiting}
               className="flex-col empty:hidden"
             />
           </Link>
@@ -334,6 +344,8 @@ export function LearningPath({
   official,
   start,
   other,
+  actor,
+  traineeName = "",
 }: {
   steps: LineStep[];
   labelledBy: string;
@@ -342,14 +354,19 @@ export function LearningPath({
   /** The big step's start date, shown above the first step. */
   start?: string;
   other?: boolean;
+  /** Who may act on these steps; missing when nobody here may. */
+  actor?: "trainee" | "mentor";
+  traineeName?: string;
 }) {
   const t = useTranslations("learningPath");
+  const tReview = useTranslations("stepReview");
   const id = useId();
   const panelId = `${id}-panel`;
   const titleId = `${id}-title`;
 
   const [selectedId, setSelectedId] = useState<string>();
   const selected = steps.find((step) => step.id === selectedId);
+  const [drafts, setDrafts] = useState<Drafts>({});
   const link = selected?.link?.trim();
   const dueLabel = t(official ? "due" : "target");
 
@@ -413,6 +430,14 @@ export function LearningPath({
               { label: t("statusLabel"), value: t(`status.${selected.status}`) },
               ...(selected.due ? [{ label: dueLabel, value: selected.due }] : []),
               ...(selected.skill ? [{ label: t("skill"), value: <UserText>{selected.skill}</UserText> }] : []),
+              ...(selected.needsApproval === undefined
+                ? []
+                : [
+                    {
+                      label: tReview("approval"),
+                      value: tReview(selected.needsApproval ? "needed" : "notNeeded"),
+                    },
+                  ]),
             ].map(({ label, value }) => (
               <div key={label}>
                 <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -433,33 +458,21 @@ export function LearningPath({
               </p>
             </div>
           )}
-          {/* Only web addresses become links: anything else could run code, so it stays text. */}
           {link && (
             <p className="mt-4">
-              {/^https?:\/\//i.test(link) ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-primary underline underline-offset-4 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-hidden"
-                >
-                  <ExternalLink aria-hidden className="size-4 shrink-0 rtl:-scale-x-100" />
-                  {t("link")}
-                </a>
-              ) : (
-                <UserText>{link}</UserText>
-              )}
+              <WebLink href={link}>{t("link")}</WebLink>
             </p>
           )}
-          {selected.returned && (
-            <div className="mt-4 max-w-2xl rounded-md bg-muted p-4">
-              <h3 className="font-semibold">{t("mentorComment")}</h3>
-              <p className="text-sm text-muted-foreground">
-                {selected.returned.date}
-              </p>
-              <p className="mt-2 leading-relaxed whitespace-pre-line"><UserText>{selected.returned.comment}</UserText></p>
-            </div>
-          )}
+          {/* One for each step, so typed text and messages never carry over to another. */}
+          <StepReview
+            key={selected.id}
+            step={selected}
+            actor={actor}
+            other={other}
+            traineeName={traineeName}
+            drafts={drafts}
+            setDrafts={setDrafts}
+          />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { StepFlags } from "@/components/learning-path";
 import { useProgressText } from "@/components/path-block";
 import { UserText } from "@/components/user-text";
 import { Link } from "@/i18n/navigation";
@@ -18,7 +19,7 @@ export function TraineeList({ trainees, admin }: { trainees: TraineeSummary[]; a
         <p className="mt-6">{t(admin ? "noneAll" : "noneMine")}</p>
       ) : (
         <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
-          {trainees.map(({ id, name, path }) => (
+          {trainees.map(({ id, name, path, waiting }) => (
             <li
               key={id}
               className="relative flex min-w-0 flex-col items-start gap-1.5 rounded-lg border bg-card p-4 text-card-foreground hover:bg-muted"
@@ -42,6 +43,7 @@ export function TraineeList({ trainees, admin }: { trainees: TraineeSummary[]; a
               ) : (
                 <p className="text-muted-foreground">{t("noPath")}</p>
               )}
+              <StepFlags overdue={false} returned={false} waiting={waiting} className="text-sm empty:hidden" />
             </li>
           ))}
         </ul>

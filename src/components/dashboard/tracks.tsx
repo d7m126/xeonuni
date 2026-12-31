@@ -4,7 +4,7 @@ import { StepFlags } from "@/components/learning-path";
 import { NextLine, StateBadge, useProgressText } from "@/components/path-block";
 import { UserText } from "@/components/user-text";
 import { Link } from "@/i18n/navigation";
-import { isReturned } from "@/lib/dashboard/progress";
+import { countWaiting, isReturned } from "@/lib/dashboard/progress";
 import type { PathView } from "@/lib/dashboard/types";
 
 function TrackRow({ track, traineeId }: { track: PathView; traineeId?: string }) {
@@ -29,6 +29,7 @@ function TrackRow({ track, traineeId }: { track: PathView; traineeId?: string })
           other={traineeId !== undefined}
           overdue={track.steps.some((step) => step.isOverdue)}
           returned={track.steps.some(isReturned)}
+          waiting={traineeId ? countWaiting(track.steps) : 0}
           className="gap-3 empty:hidden"
         />
       </div>

@@ -35,6 +35,14 @@ export type PathStep = {
   skill?: string;
   /** The mentor's comment on a step they sent back. */
   returned?: MentorComment;
+  /** This and the three below are only given on an official path. */
+  needsApproval?: boolean;
+  /** The latest thing sent for review. */
+  submission?: { id: string; note?: string; link?: string; date: DateString };
+  /** The approval of that submission. */
+  approval?: { comment?: string; date: DateString; mentorName: string };
+  /** When the trainee marked it done. */
+  completed?: DateString;
   /** Written by the mentor or the admin. */
   hint?: { text: string; authorName: string };
   isOverdue: boolean;
@@ -97,4 +105,6 @@ export type TraineeSummary = {
   id: string;
   name: string;
   path?: { title: string; progress: { done: number; total: number } };
+  /** How many of their steps wait for a mentor. */
+  waiting?: number;
 };

@@ -50,6 +50,7 @@ async function main() {
         // Rows that point to others go first.
         await tx.feedback.deleteMany();
         await tx.stepReview.deleteMany();
+        await tx.stepSubmission.deleteMany();
         await tx.step.deleteMany();
         await tx.bigStep.deleteMany();
         await tx.learningPath.deleteMany();
@@ -116,9 +117,24 @@ async function main() {
                   hintAuthorId: hint?.authorId,
                 },
               });
+              // What was sent for review, made from the step's own entry.
+              const submission =
+                returned || step.status === "waiting_review"
+                  ? await tx.stepSubmission.create({
+                      data: {
+                        // Fixed, so that seeding twice gives the same rows.
+                        id: `${step.id}-sent`,
+                        stepId: step.id,
+                        note: `My work on: ${title.en ?? title.ar}`,
+                        link: step.link ?? `https://example.com/${step.id}`,
+                        createdAt: moment((returned?.inDays ?? 0) - 1),
+                      },
+                    })
+                  : undefined;
               if (returned) {
                 await tx.stepReview.create({
                   data: {
+                    submissionId: submission!.id,
                     stepId: step.id,
                     reviewerId: returned.reviewerId,
                     decision: "returned",
