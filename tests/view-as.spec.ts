@@ -149,13 +149,30 @@ for (const locale of locales) {
         await expect(page.locator("html")).toHaveAttribute("dir", dir);
       }
       const cookie = (await page.context().cookies()).find((c) => c.name === "view-as")!;
-      expect(cookie).toMatchObject({ value: "sara", httpOnly: true, sameSite: "Strict" });
+      expect(cookie).toMatchObject({ value: "sara", httpOnly: true, sameSite: "Lax", secure: false });
       expect(await page.evaluate(() => document.cookie)).not.toContain("view-as");
       const other = locale === "en" ? "ar" : "en";
       await page.locator(`a[hreflang="${other}"]`).click();
       await expect(page).toHaveURL(`/${other}/dashboard`);
       await expect(trigger(page, other)).toContainText(nameOf("sara", other));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages[other].trainees.mine);
+    });
+
+    test("keeps the chosen person when a link on another site is followed", async ({ page }) => {
+      await visit(page, `/${locale}/dashboard`);
+      await choose(page, locale, "sara");
+      const app = new URL(page.url()).origin;
+      await page.route("http://another-site.example/**", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: `<a href="${app}/${locale}/dashboard">the app</a>`,
+        }),
+      );
+      await page.goto("http://another-site.example/");
+      await page.getByRole("link", { name: "the app" }).click();
+      await expect(page).toHaveURL(`${app}/${locale}/dashboard`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(text.trainees.mine);
+      await expect(trigger(page, locale)).toContainText(nameOf("sara", locale));
     });
 
     test("is on every dashboard page and not on the home page", async ({ page }) => {

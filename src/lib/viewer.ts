@@ -13,15 +13,22 @@ const defaultViewerId = "omar";
 
 /**
  * "View as" lets anyone read as anyone, so it needs a switch, a database on this computer and a
- * request addressed to this computer. A guard against mistakes, not a login: a client can send any
- * Host header.
+ * request addressed to this computer, or to the one test site named in VIEW_AS_HOST (invented data
+ * only). A proxy's X-Forwarded-Host must pass too, so one that rewrites Host does not open this to
+ * other public names. A guard against mistakes, not a login: a client can send any header.
  */
 export async function viewAsEnabled() {
   if (process.env.VIEW_AS !== "on" || localDatabaseUrl(process.env.DATABASE_URL) === undefined) {
     return false;
   }
-  const host = (await headers()).get("host") ?? "";
-  return localHosts.includes(host.replace(/:\d+$/, "").toLowerCase());
+  const testSite = process.env.VIEW_AS_HOST?.trim().toLowerCase();
+  const allowed = (value: string) => {
+    const host = value.trim().replace(/:\d+$/, "").toLowerCase();
+    return localHosts.includes(host) || (Boolean(testSite) && host === testSite);
+  };
+  const sent = await headers();
+  const forwarded = sent.get("x-forwarded-host");
+  return allowed(sent.get("host") ?? "") && (forwarded === null || forwarded.split(",").every(allowed));
 }
 
 /** The person with this id, if the text can be one. */

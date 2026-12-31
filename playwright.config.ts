@@ -6,6 +6,9 @@ const port = 3100;
 // Always the tests' own database, for the app and for tests that read it directly. This
 // replaces any DATABASE_URL already set, and wins over .env.
 process.env.DATABASE_URL = suiteDatabaseUrl();
+// The tests name their own test site; one from the shell or an .env file must not count. Set to
+// nothing rather than deleted, because Next would otherwise read it from .env.
+process.env.VIEW_AS_HOST = "";
 
 export default defineConfig({
   testDir: "./tests",
