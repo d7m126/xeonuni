@@ -7,7 +7,7 @@ import { Link } from "@/i18n/navigation";
 import { isReturned } from "@/lib/dashboard/progress";
 import type { PathView } from "@/lib/dashboard/types";
 
-function TrackRow({ track }: { track: PathView }) {
+function TrackRow({ track, traineeId }: { track: PathView; traineeId?: string }) {
   const tPath = useTranslations("learningPath");
   const progressText = useProgressText();
 
@@ -16,7 +16,7 @@ function TrackRow({ track }: { track: PathView }) {
       <h3 className="text-lg font-semibold">
         {/* The link's ::after covers the row, so the whole row opens the track. */}
         <Link
-          href={`/dashboard/tracks/${track.id}`}
+          href={`${traineeId ? `/dashboard/trainees/${traineeId}` : "/dashboard"}/tracks/${track.id}`}
           className="text-primary underline underline-offset-4 after:absolute after:inset-0 focus-visible:outline-hidden after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
           <UserText>{track.title}</UserText>
@@ -26,6 +26,7 @@ function TrackRow({ track }: { track: PathView }) {
         <StateBadge path={track} />
         <StepFlags
           wholeTrack
+          other={traineeId !== undefined}
           overdue={track.steps.some((step) => step.isOverdue)}
           returned={track.steps.some(isReturned)}
           className="gap-3 empty:hidden"
@@ -34,7 +35,7 @@ function TrackRow({ track }: { track: PathView }) {
       {track.progress.total > 0 ? (
         <>
           <p className="text-muted-foreground">{progressText(track.progress)}</p>
-          <NextLine path={track} />
+          <NextLine path={track} other={traineeId !== undefined} />
         </>
       ) : (
         <p>{tPath("empty")}</p>
@@ -44,17 +45,26 @@ function TrackRow({ track }: { track: PathView }) {
 }
 
 /** The trainee's own tracks, kept apart from the company path. Each one has its own page. */
-export function Tracks({ tracks, className }: { tracks: PathView[]; className?: string }) {
+export function Tracks({
+  tracks,
+  traineeId,
+  className,
+}: {
+  tracks: PathView[];
+  /** Given when a mentor or the admin is reading. */
+  traineeId?: string;
+  className?: string;
+}) {
   const t = useTranslations("tracks");
 
   return (
-    <Section title={t("title")} className={className}>
+    <Section title={t(traineeId ? "titleOther" : "title")} className={className}>
       {tracks.length === 0 ? (
-        <p className="mt-4">{t("none")}</p>
+        <p className="mt-4">{t(traineeId ? "noneOther" : "none")}</p>
       ) : (
         <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,14.375rem),1fr))] gap-4">
           {tracks.map((track) => (
-            <TrackRow key={track.id} track={track} />
+            <TrackRow key={track.id} track={track} traineeId={traineeId} />
           ))}
         </ul>
       )}

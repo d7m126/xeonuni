@@ -8,6 +8,7 @@ import * as data from "../prisma/sample-data";
 import { startApp, startRelay } from "./helpers/app";
 import { createDatabase, createSampleDatabase, insert, prisma, seedDatabase } from "./helpers/database";
 import { linePages, open, pageName } from "./helpers/pages";
+import { withoutMenu } from "./helpers/people";
 
 const languages = [
   { locale: "en", dir: "ltr", text: en },
@@ -81,7 +82,7 @@ for (const { locale, dir, text } of languages) {
       for (const target of linePages) {
         const response = await open(page, locale, target.id, target.big);
         // The whole response, so data sent to the browser but not drawn counts too.
-        const sent = (await response!.text()) + (await page.content());
+        const sent = withoutMenu((await response!.text()) + (await page.content()));
         for (const word of linas) expect(sent, `${pageName(target)}: ${word}`).not.toContain(word);
       }
     });
@@ -103,7 +104,7 @@ for (const { locale, dir, text } of languages) {
         await expect(page).toHaveTitle(text.app.name);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(text.notFound.title);
         await expect(page.locator("main ol, main section, main article")).toHaveCount(0);
-        const sent = (await response!.text()) + (await page.content());
+        const sent = withoutMenu((await response!.text()) + (await page.content()));
         for (const word of linas) expect(sent, word).not.toContain(word);
       });
     }
@@ -401,6 +402,7 @@ for (const { locale, dir, text } of languages) {
   test.describe(`database trouble ${locale}`, () => {
     const home = (page: Page) => page.getByRole("banner").getByRole("link", { name: text.app.name });
     const retry = (page: Page) => page.getByRole("button", { name: text.error.retry });
+    const menu = (page: Page) => page.getByRole("banner").getByRole("button", { name: text.viewAs.label });
 
     /** The translated message inside the app's frame, and nothing about the cause. */
     async function expectMessage(page: Page) {
@@ -410,10 +412,12 @@ for (const { locale, dir, text } of languages) {
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       await expect(page.getByRole("banner")).toBeVisible();
+      // Nobody can be chosen while the people cannot be read.
+      await expect(menu(page)).toHaveCount(0);
       await expect(home(page)).toBeVisible();
       await expect(page.getByRole("link", { name: text.app.skipToContent })).toHaveCount(1);
-      expect(await page.content()).not.toMatch(/prisma|postgres|ECONN|DATABASE_URL|db:seed|No trainee|at async|127\.0\.0\.1:\d+\/journey/i);
-      expect(await page.locator("body").innerText()).not.toMatch(/digest|Application error|Internal Server Error|\berror\.\w+/i);
+      expect(await page.content()).not.toMatch(/prisma|postgres|ECONN|DATABASE_URL|db:seed|No person\b|at async|127\.0\.0\.1:\d+\/journey/i);
+      expect(await page.locator("body").innerText()).not.toMatch(/digest|Application error|Internal Server Error|No trainee|\berror\.\w+/i);
     }
 
     async function expectAccessible(page: Page) {
@@ -457,6 +461,7 @@ for (const { locale, dir, text } of languages) {
           relay.set("up");
           await pressRetry(page);
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(data.people[0].name[locale]!);
+          await expect(menu(page)).toBeVisible();
           await expect(page.getByRole("alert").filter({ hasText: text.error.title })).toHaveCount(0);
 
           relay.set("down");
@@ -489,23 +494,13 @@ for (const { locale, dir, text } of languages) {
       }
     });
 
-    for (const [name, prepare] of [
-      ["an empty database", async () => {}],
-      ["a trainee with no path", async (db: Client) => {
-        await db.query(`INSERT INTO "Person" ("id", "nameEn", "role") VALUES ('omar', 'Invented', 'trainee')`);
-      }],
-    ] as const) {
-      test(`${name} shows the same message, and Try again works once it is filled`, async ({ page }) => {
+    test("an empty database shows the same message, and Try again works once it is filled", async ({ page }) => {
         const database = await createDatabase();
         const db = new Client({ connectionString: database.url });
         try {
           expect((await prisma(["migrate", "deploy"], database.url)).code).toBe(0);
-          await db.connect();
-          await prepare(db);
           await withApp(database.url, async (app) => {
-            // With a trainee but no path, a track's address is just an unknown one.
-            const paths = name === "an empty database" ? ["dashboard/tracks/design", "dashboard/steps/web-pages", "dashboard"] : ["dashboard"];
-            for (const path of paths) {
+            for (const path of ["dashboard/tracks/design", "dashboard/steps/web-pages", "dashboard"]) {
               await visit(page, `/${locale}/${path}`, app.url);
               await expectMessage(page);
             }
@@ -514,12 +509,36 @@ for (const { locale, dir, text } of languages) {
             await seedDatabase(database.url);
             await pressRetry(page);
             await expect(page.getByRole("heading", { level: 1 })).toHaveText(data.people[0].name[locale]!);
+            await expect(menu(page)).toBeVisible();
           });
         } finally {
           await db.end();
           await database.drop();
         }
       });
-    }
+
+    test("a trainee without a path sees that there is none yet", async ({ page }) => {
+      const database = await createDatabase();
+      const db = new Client({ connectionString: database.url });
+      try {
+        expect((await prisma(["migrate", "deploy"], database.url)).code).toBe(0);
+        await db.connect();
+        await db.query(`INSERT INTO "Person" ("id", "nameEn", "role") VALUES ('omar', 'Invented', 'trainee')`);
+        await withApp(database.url, async (app) => {
+          expect((await visit(page, `/${locale}/dashboard`, app.url))?.status()).toBe(200);
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented");
+          await expect(page.getByText(text.dashboard.noPath, { exact: true })).toBeVisible();
+          await expect(page.getByText(text.tracks.none, { exact: true })).toBeVisible();
+          await expect(menu(page)).toBeVisible();
+          await expect(page.locator("main ol")).toHaveCount(0);
+          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+          // With no path, a track's address is just an unknown one.
+          expect((await visit(page, `/${locale}/dashboard/tracks/design`, app.url))?.status()).toBe(404);
+        });
+      } finally {
+        await db.end();
+        await database.drop();
+      }
+    });
   });
 }

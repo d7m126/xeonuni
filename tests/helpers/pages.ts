@@ -39,7 +39,7 @@ export const address = (locale: string, id?: string, big?: string) =>
 
 /** The path and big step that a step page shows. */
 export function find(data: TraineeDashboard, { id, big }: { id?: string; big: string }) {
-  const path = id ? data.tracks.find((track) => track.id === id)! : data.path;
+  const path = id ? data.tracks.find((track) => track.id === id)! : data.path!;
   return { path, bigStep: path.bigSteps.find((bigStep) => bigStep.id === big)! };
 }
 

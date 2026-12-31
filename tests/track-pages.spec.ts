@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createTranslator } from "next-intl";
 import ar from "../messages/ar.json";
 import en from "../messages/en.json";
-import { getTraineeDashboard } from "../src/lib/dashboard/get-trainee-dashboard";
+import { omarsDashboard } from "./helpers/people";
 import { address, open, trackPages } from "./helpers/pages";
 
 const languages = [
@@ -36,7 +36,7 @@ async function expectTranslated(page: Page) {
 }
 
 for (const { locale, dir, text, other } of languages) {
-  const load = () => getTraineeDashboard(locale);
+  const load = () => omarsDashboard(locale);
   const messages = text as typeof en;
   const list = (page: Page) =>
     page.locator("main section").filter({ has: page.getByRole("heading", { level: 2, name: text.tracks.title, exact: true }) });
@@ -112,8 +112,9 @@ for (const { locale, dir, text, other } of languages) {
         for (const [index, track] of tracks.entries()) {
           await open(page, locale);
           const links = list(page).getByRole("link");
-          // Skip link, home link, language switch, the 4 company big steps, then the tracks.
-          for (let i = 0; i < 7 + index + 1; i++) await page.keyboard.press("Tab");
+          // Skip link, home link, language switch, "view as", "Who can see this?", the 4 company
+          // big steps, then the tracks.
+          for (let i = 0; i < 9 + index + 1; i++) await page.keyboard.press("Tab");
           const link = links.nth(index);
           await expect(link).toBeFocused();
           await expect(link).toBeInViewport();
@@ -236,7 +237,7 @@ for (const { locale, dir, text, other } of languages) {
           expect(flip.startsWith("-1")).toBe(dir === "rtl");
           if (use === "click") await back.click();
           else {
-            for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+            for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
             await expect(back).toBeFocused();
             await page.keyboard.press("Enter");
           }
@@ -248,7 +249,7 @@ for (const { locale, dir, text, other } of languages) {
 
       test("switching language keeps the track", async ({ page }) => {
         const errors = watchErrors(page);
-        const next = (await getTraineeDashboard(other.locale)).tracks.find((track) => track.id === id)!;
+        const next = (await omarsDashboard(other.locale)).tracks.find((track) => track.id === id)!;
         await open(page, locale, id);
         await page.getByRole("link", { name: other.name }).click();
         await expect(page).toHaveURL(address(other.locale, id));

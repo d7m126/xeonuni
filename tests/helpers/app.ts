@@ -12,12 +12,13 @@ async function freePort() {
   return port;
 }
 
-export async function startApp(databaseUrl: string, env: Record<string, string> = {}) {
+/** "View as" is on unless `env` says otherwise; an undefined value leaves a variable unset. */
+export async function startApp(databaseUrl: string, env: Record<string, string | undefined> = {}) {
   const port = await freePort();
   const child = spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
-    { env: { ...process.env, ...env, DATABASE_URL: databaseUrl } },
+    { env: { ...process.env, VIEW_AS: "on", DATABASE_URL: databaseUrl, ...env } },
   );
   let log = "";
   child.stdout.on("data", (chunk) => (log += chunk));
@@ -38,7 +39,7 @@ export async function startApp(databaseUrl: string, env: Record<string, string> 
 }
 
 /** `up` passes connections on, `down` refuses them, `silent` accepts them and never answers. */
-export async function startRelay(databaseUrl: string) {
+export async function startRelay(databaseUrl: string, host = "127.0.0.1") {
   const target = new URL(databaseUrl);
   const port = await freePort();
   const sockets = new Set<Socket>();
@@ -48,7 +49,9 @@ export async function startRelay(databaseUrl: string) {
     socket.on("error", () => {});
     socket.on("close", () => sockets.delete(socket));
   };
+  let connections = 0;
   const server = createServer((client) => {
+    connections++;
     track(client);
     if (mode === "silent") return;
     if (mode === "down") return void client.destroy();
@@ -57,10 +60,10 @@ export async function startRelay(databaseUrl: string) {
     client.pipe(upstream).pipe(client);
     client.on("close", () => upstream.destroy());
     upstream.on("close", () => client.destroy());
-  }).listen(port, "127.0.0.1");
+  }).listen(port, host);
   await once(server, "listening");
   const url = new URL(databaseUrl);
-  url.hostname = "127.0.0.1";
+  url.hostname = host;
   url.port = String(port);
   const set = (next: typeof mode) => {
     mode = next;
@@ -69,6 +72,8 @@ export async function startRelay(databaseUrl: string) {
   return {
     url: url.toString(),
     set,
+    /** How many times anything has connected. */
+    connections: () => connections,
     stop: async () => {
       set("down");
       server.close();

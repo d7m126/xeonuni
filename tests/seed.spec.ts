@@ -210,6 +210,7 @@ test("the sample people, languages, ratings and the two trainees are as decided"
       expect(await rows(db, `SELECT "id", "nameEn", "nameAr", "role" FROM "Person" ORDER BY "id"`)).toEqual([
         { id: "khalid", nameEn: "Khalid Nasser", nameAr: "خالد ناصر", role: "mentor" },
         { id: "lina", nameEn: "Lina Hassan", nameAr: "لينا حسن", role: "trainee" },
+        { id: "noura", nameEn: "Noura Fahad", nameAr: "نورة فهد", role: "admin" },
         { id: "omar", nameEn: "Omar Salem", nameAr: "عمر سالم", role: "trainee" },
         { id: "sara", nameEn: "Sara Ali", nameAr: "سارة علي", role: "mentor" },
       ]);
