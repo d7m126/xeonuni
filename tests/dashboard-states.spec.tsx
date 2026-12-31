@@ -169,6 +169,9 @@ for (const locale of ["en", "ar"] as const) {
   const text = locale === "ar" ? ar : en;
 
   test.describe(`dashboard blocks ${locale}`, () => {
+    // The invented words here are English, so the Arabic page marks them as English.
+    const open = locale === "ar" ? '<bdi lang="en">' : "<bdi>";
+
     for (const [count, name] of Object.entries(forms[locale])) {
       const n = Number(count);
 
@@ -373,7 +376,7 @@ for (const locale of ["en", "ar"] as const) {
     test("multi-line notes, description and comments keep their line breaks", () => {
       const many = "First line\nSecond line";
       const kept = (html: string) =>
-        html.match(/<p class="[^"]*\bwhitespace-pre-line\b[^"]*"><bdi>First line\nSecond line<\/bdi><\/p>/g) ?? [];
+        html.match(new RegExp(`<p class="[^"]*\\bwhitespace-pre-line\\b[^"]*">${open}First line\nSecond line</bdi></p>`, "g")) ?? [];
       const steps = [lineStep({ description: many, notes: many, returned: { comment: many, date: today } })];
       expect(kept(openHtml(locale, steps))).toHaveLength(3);
       const element = createElement(LatestFeedback, {
@@ -382,6 +385,30 @@ for (const locale of ["en", "ar"] as const) {
       });
       expect(kept(render(locale, element))).toHaveLength(2);
     });
+
+    for (const [name, words, attributes] of [
+      ["English", "Invented words", { en: "", ar: ' lang="en"' }],
+      ["Arabic", "كلمات مختلقة", { en: ' lang="ar"', ar: "" }],
+      ["Arabic that begins in English", "HTML كلمات", { en: ' lang="ar" dir="rtl"', ar: ' dir="rtl"' }],
+      ["English quoting one Arabic word", "Say مرحبا to them", { en: "", ar: ' lang="en"' }],
+      // A text that starts in Arabic is Arabic, however many Latin words follow.
+      ["mostly English that begins with an Arabic word", "مرحبا means hello", { en: ' lang="ar"', ar: "" }],
+      ["Arabic naming an English tool", "لغة TypeScript", { en: ' lang="ar"', ar: "" }],
+      ["Arabic with a link", "راجع https://example.com/layout من فضلك", { en: ' lang="ar"', ar: "" }],
+      ["Arabic with a dotted name", "إعداد Node.js", { en: ' lang="ar"', ar: "" }],
+      ["Arabic naming a two-word tool", "استخدم React Native", { en: ' lang="ar"', ar: "" }],
+      ["Arabic that begins with a tool's name", "Git و HTML مهمان", { en: ' lang="ar" dir="rtl"', ar: ' dir="rtl"' }],
+      ["as many Arabic words as English, so Arabic", "Say مرحبا", { en: ' lang="ar" dir="rtl"', ar: ' dir="rtl"' }],
+      ["neither", "123 !", { en: "", ar: "" }],
+    ] as const) {
+      // Arabic when it starts in Arabic or has no fewer Arabic words; words are split at spaces.
+      test(`a person's words in ${name} are marked with their language and direction`, () => {
+        const element = createElement(SkillGaps, {
+          skills: [{ id: "a", name: words, requiredLevel: 3, mentorRating: 1, selfRating: 2 }],
+        });
+        expect(render(locale, element)).toContain(`<bdi${attributes[locale]}>${words}</bdi>`);
+      });
+    }
 
     test("shared says it is not official", () => {
       expect(text.pathBlock.state.shared.who).toContain(locale === "en" ? "not official" : "غير رسمي");
@@ -498,7 +525,7 @@ for (const locale of ["en", "ar"] as const) {
     test("a path's goal is written with its label, and no goal means no label", () => {
       const label = { en: "Goal:", ar: "الهدف:" }[locale];
       const block = (goal?: string) => render(locale, createElement(PathBlock, { path: view({ goal }), headingLevel: 2 }));
-      expect(block("Invented goal")).toContain(`>${label}</span> <bdi>Invented goal</bdi>`);
+      expect(block("Invented goal")).toContain(`>${label}</span> ${open}Invented goal</bdi>`);
       expect(block(undefined)).not.toContain(label);
     });
 
@@ -612,7 +639,7 @@ for (const locale of ["en", "ar"] as const) {
         expect(html.match(/<a [^>]*href="([^"]*)"/)![1]).toBe(
           kind === "company" ? "/dashboard" : "/dashboard/tracks/invented",
         );
-        expect(html).toContain("<bdi>Invented track</bdi>");
+        expect(html).toContain(`${open}Invented track</bdi>`);
         expect(html.match(/<h1\b/g)).toHaveLength(1);
         expect(html).toContain(`>${{ en: "Big step", ar: "خطوة كبرى" }[locale]}</p>`);
       });
@@ -818,7 +845,7 @@ for (const locale of ["en", "ar"] as const) {
     ]) {
       test(`the link ${JSON.stringify(link)} is plain text, never a link`, () => {
         const html = openHtml(locale, [lineStep({ link })]);
-        expect(html.replace(/&#x27;/g, "'")).toContain(`<bdi>${link.trim()}</bdi>`);
+        expect(html.replace(/&#x27;/g, "'")).toContain(`${open}${link.trim()}</bdi>`);
         expect(html).not.toContain("<a ");
         expect(html).not.toContain("href=");
       });
@@ -840,7 +867,7 @@ for (const locale of ["en", "ar"] as const) {
 test("English text on the Arabic page is kept apart with <bdi>", () => {
   const title = "Learn C++";
   const comment = "Please fix it.";
-  const isolatedTitle = `<bdi>${title}</bdi>`;
+  const isolatedTitle = `<bdi lang="en">${title}</bdi>`;
 
   const next = render(
     "ar",
@@ -864,7 +891,7 @@ test("English text on the Arabic page is kept apart with <bdi>", () => {
     }),
   );
   for (const words of [comment, "Invented mentor", title, "Invented admin"]) {
-    expect(feedback).toContain(`<bdi>${words}</bdi>`);
+    expect(feedback).toContain(`<bdi lang="en">${words}</bdi>`);
   }
 
   const track = view({
@@ -879,12 +906,12 @@ test("English text on the Arabic page is kept apart with <bdi>", () => {
   const trackPage = render("ar", createElement(PathBlock, { path: named, headingLevel: 1 }));
   // The track's name, the "next" sentence and the big step on the line.
   expect(trackPage.split(isolatedTitle)).toHaveLength(4);
-  expect(trackPage).toContain(`<bdi>${comment}</bdi>`);
+  expect(trackPage).toContain(`<bdi lang="en">${comment}</bdi>`);
 
   const panel = openHtml("ar", [
     lineStep({ title, description: "Read it.", notes: "Take notes.", skill: "CSS", returned: { comment, date: today } }),
   ]);
-  for (const words of ["Read it.", "Take notes.", "CSS", comment]) expect(panel).toContain(`<bdi>${words}</bdi>`);
+  for (const words of ["Read it.", "Take notes.", "CSS", comment]) expect(panel).toContain(`<bdi lang="en">${words}</bdi>`);
   // On the line and as the panel's heading.
   expect(panel.split(isolatedTitle)).toHaveLength(3);
 });

@@ -192,8 +192,9 @@ for (const { locale, dir, text, other } of languages) {
         if (has.feedback) {
           const quote = target.big === "web-pages"
             ? path.steps.find((s) => s.returned)!.returned!.comment
-            : { en: "Your commit messages are clear and easy to follow.", ar: "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها." }[locale];
-          expect(await lines(page, text.feedback.title)).toEqual([text.feedback.title, quote, data.mentorName]);
+            : "رسائل الحفظ التي كتبتها واضحة ويسهل تتبّعها."; // typed in Arabic, shown as typed
+          const mentor = locale === "en" ? "Khalid Nasser" : "خالد ناصر";
+          expect(await lines(page, text.feedback.title)).toEqual([text.feedback.title, quote, mentor]);
         }
         const hinted = current?.hint;
         await expect(page.getByRole("heading", { name: text.feedback.hintTitle })).toHaveCount(hinted ? 1 : 0);

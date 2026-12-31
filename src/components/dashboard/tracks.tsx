@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { Section } from "@/components/dashboard/section";
 import { StepFlags } from "@/components/learning-path";
 import { NextLine, StateBadge, useProgressText } from "@/components/path-block";
+import { UserText } from "@/components/user-text";
 import { Link } from "@/i18n/navigation";
 import { isReturned } from "@/lib/dashboard/progress";
 import type { PathView } from "@/lib/dashboard/types";
@@ -18,7 +19,7 @@ function TrackRow({ track }: { track: PathView }) {
           href={`/dashboard/tracks/${track.id}`}
           className="text-primary underline underline-offset-4 after:absolute after:inset-0 focus-visible:outline-hidden after:rounded-lg focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
-          <bdi>{track.title}</bdi>
+          <UserText>{track.title}</UserText>
         </Link>
       </h3>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

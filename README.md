@@ -8,12 +8,22 @@ A web app that helps a company plan, follow and improve each trainee's learning.
 
 You need Node.js 22 and an internet connection (the first run downloads the font).
 
+The app's data lives in PostgreSQL 16, so set the database up first:
+
 ```bash
 npm install
+cp .env.example .env    # the database's address; change it if yours differs
+docker compose up -d --wait    # only if you have no PostgreSQL of your own
+npm run db:migrate      # creates the tables
+npm run db:seed         # deletes what is in them and loads invented sample data
 npm run dev
 ```
 
 Then open http://127.0.0.1:3000.
+
+With your own PostgreSQL, create an empty database first and put its address in `.env`.
+
+Do not seed through an SSH tunnel: its `localhost` address looks local but deletes a remote database.
 
 ## Change how it looks and reads
 
@@ -31,3 +41,8 @@ npm run typecheck
 npx playwright install chromium   # once, for the tests
 npm test                          # both languages, computer and phone sizes
 ```
+
+The tests never touch the development database. They use the PostgreSQL server at
+`TEST_DATABASE_URL` (default `postgresql://postgres@127.0.0.1:5432/journey_test`): create that
+database first, with a user that is allowed to create databases, because the tests make their own
+and keep one named after it (`journey_test_playwright_suite` by default).

@@ -69,7 +69,8 @@ export type SkillRating = {
   name: string;
   requiredLevel: SkillLevel;
   mentorRating: SkillLevel;
-  selfRating: SkillLevel;
+  /** Missing until the trainee rates themselves. */
+  selfRating?: SkillLevel;
 };
 
 export type Feedback = MentorComment & {
@@ -79,7 +80,6 @@ export type Feedback = MentorComment & {
 export type TraineeDashboard = {
   today: DateString;
   traineeName: string;
-  mentorName: string;
   path: PathView;
   skillGaps: SkillRating[];
   latestFeedback?: Feedback;

@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { suiteDatabaseUrl } from "./tests/helpers/database-url";
 
 const port = 3100;
+
+// Always the tests' own database, for the app and for tests that read it directly. This
+// replaces any DATABASE_URL already set, and wins over .env.
+process.env.DATABASE_URL = suiteDatabaseUrl();
 
 export default defineConfig({
   testDir: "./tests",
@@ -11,7 +16,8 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: `npm run build && npm start -- -p ${port}`,
+    command: `node --import tsx tests/helpers/prepare.ts && npm start -- -p ${port}`,
+    env: { DATABASE_URL: process.env.DATABASE_URL },
     url: `http://127.0.0.1:${port}/en`,
     timeout: 180_000,
   },

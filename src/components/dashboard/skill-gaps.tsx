@@ -1,5 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Section } from "@/components/dashboard/section";
+import { UserText } from "@/components/user-text";
 import type { SkillRating } from "@/lib/dashboard/types";
 import { formatNumber } from "@/lib/format";
 
@@ -19,7 +20,7 @@ export function SkillGaps({ skills }: { skills: SkillRating[] }) {
               className="flex flex-wrap items-baseline justify-between gap-x-4 py-3 first:pt-0"
             >
               <h3 className="font-semibold">
-                <bdi>{skill.name}</bdi>
+                <UserText>{skill.name}</UserText>
               </h3>
               <p className="text-muted-foreground">
                 {t("level", {

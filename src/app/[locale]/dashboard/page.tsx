@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { StepSections } from "@/components/dashboard/step-sections";
 import { Tracks } from "@/components/dashboard/tracks";
 import { PathBlock } from "@/components/path-block";
+import { UserText } from "@/components/user-text";
 import { getTraineeDashboard } from "@/lib/dashboard/get-trainee-dashboard";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,7 +21,7 @@ export default async function DashboardPage() {
   return (
     <>
       <h1 className="wrap-anywhere text-3xl leading-tight font-bold sm:text-4xl sm:leading-tight">
-        <bdi>{traineeName}</bdi>
+        <UserText>{traineeName}</UserText>
       </h1>
 
       <div className="mt-8 wrap-anywhere">

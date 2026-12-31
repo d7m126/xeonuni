@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FocusEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { UserText } from "@/components/user-text";
 import { Link } from "@/i18n/navigation";
 import { isReturned } from "@/lib/dashboard/progress";
 import type { PathStep, StepStatus } from "@/lib/dashboard/types";
@@ -263,7 +264,7 @@ function ItemHead({ item, titleClassName }: { item: LineItem; titleClassName?: s
           titleClassName,
         )}
       >
-        <bdi>{item.title}</bdi>
+        <UserText>{item.title}</UserText>
       </span>
       <span className="sr-only">{t(`status.${item.status}`)}</span>
     </>
@@ -387,7 +388,7 @@ export function LearningPath({
           className="rounded-lg border-2 border-primary bg-card p-5 text-card-foreground"
         >
           <h2 id={titleId} className="text-lg font-semibold">
-            <bdi>{selected.title}</bdi>
+            <UserText>{selected.title}</UserText>
           </h2>
           <StepFlags
             current={selected.isCurrent}
@@ -399,7 +400,7 @@ export function LearningPath({
             {[
               { label: t("statusLabel"), value: t(`status.${selected.status}`) },
               ...(selected.due ? [{ label: dueLabel, value: selected.due }] : []),
-              ...(selected.skill ? [{ label: t("skill"), value: <bdi>{selected.skill}</bdi> }] : []),
+              ...(selected.skill ? [{ label: t("skill"), value: <UserText>{selected.skill}</UserText> }] : []),
             ].map(({ label, value }) => (
               <div key={label}>
                 <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -409,14 +410,14 @@ export function LearningPath({
           </dl>
           {selected.description && (
             <p className="mt-4 max-w-2xl leading-relaxed whitespace-pre-line">
-              <bdi>{selected.description}</bdi>
+              <UserText>{selected.description}</UserText>
             </p>
           )}
           {selected.notes && (
             <div className="mt-4 max-w-2xl">
               <p className="text-sm text-muted-foreground">{t("notes")}</p>
               <p className="leading-relaxed whitespace-pre-line">
-                <bdi>{selected.notes}</bdi>
+                <UserText>{selected.notes}</UserText>
               </p>
             </div>
           )}
@@ -434,7 +435,7 @@ export function LearningPath({
                   {t("link")}
                 </a>
               ) : (
-                <bdi>{link}</bdi>
+                <UserText>{link}</UserText>
               )}
             </p>
           )}
@@ -444,7 +445,7 @@ export function LearningPath({
               <p className="text-sm text-muted-foreground">
                 {selected.returned.date}
               </p>
-              <p className="mt-2 leading-relaxed whitespace-pre-line"><bdi>{selected.returned.comment}</bdi></p>
+              <p className="mt-2 leading-relaxed whitespace-pre-line"><UserText>{selected.returned.comment}</UserText></p>
             </div>
           )}
         </div>
