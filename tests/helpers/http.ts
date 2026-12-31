@@ -39,7 +39,16 @@ const actions = () =>
   JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")).node as Record<string, unknown>;
 
 /** Calls the "view as" action directly, as any client can. */
-export function callViewAs(url: string, args: unknown[], { host, cookie }: { host?: string; cookie?: string } = {}) {
+export function callViewAs(
+  url: string,
+  args: unknown[],
+  {
+    host,
+    cookie,
+    origin,
+    forwardedHost,
+  }: { host?: string; cookie?: string; origin?: string; forwardedHost?: string } = {},
+) {
   const ids = Object.keys(actions());
   if (ids.length !== 1) throw new Error(`Expected one server action, found ${ids.length}`);
   const { host: ownHost } = new URL(url);
@@ -50,9 +59,11 @@ export function callViewAs(url: string, args: unknown[], { host, cookie }: { hos
       "content-type": "text/plain;charset=UTF-8",
       accept: "text/x-component",
       // The origin matches the Host, so Next's own cross-site check is not what answers.
-      origin: `http://${host ?? ownHost}`,
+      origin: origin ?? `http://${host ?? ownHost}`,
       host: host ?? ownHost,
       ...(cookie ? { cookie } : {}),
+      // What a proxy in front of the app adds.
+      ...(forwardedHost ? { "x-forwarded-host": forwardedHost, "x-forwarded-proto": "https" } : {}),
     },
     body: JSON.stringify(args),
   });

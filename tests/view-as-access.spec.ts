@@ -1,5 +1,6 @@
 // Who may read what, asked of the server and of the data functions directly. No browser.
 import { expect, test } from "@playwright/test";
+import { connect } from "node:net";
 import { Client } from "pg";
 import { paths, people } from "../prisma/sample-data";
 import ar from "../messages/ar.json";
@@ -296,7 +297,9 @@ test.describe("the view as action", () => {
         const cookie = setCookies(got).find((c) => c.startsWith("view-as="))!;
         expect(cookie).toMatch(new RegExp(`^view-as=${id};`));
         expect(cookie).toContain("HttpOnly");
-        expect(cookie).toMatch(/SameSite=strict/i);
+        expect(cookie).toMatch(/SameSite=lax/i);
+        // Over plain http a Secure cookie would be thrown away.
+        expect(cookie).not.toMatch(/;\s*Secure/i);
         expect(got.headers["x-action-redirect"]).toBe(`/${locale}/dashboard;push`);
       }
     });
@@ -334,32 +337,32 @@ test.describe("the view as action", () => {
   }
 });
 
-test.describe("when view as is off", () => {
-  const dashboards = ["", "/steps/web-pages", "/tracks/design", "/tracks/design/basics", "/trainees/omar", "/trainees/omar/tracks/design"];
+const dashboards = ["", "/steps/web-pages", "/tracks/design", "/tracks/design/basics", "/trainees/omar", "/trainees/omar/tracks/design"];
 
-  async function expectOff(url: string, locale: string, host?: string) {
-    const headers: Record<string, string> = host ? { host } : {};
-    for (const viewer of [undefined, "omar", "sara", "noura"]) {
-      for (const at of dashboards) {
-        const got = await send(`${url}/${locale}/dashboard${at}`, {
-          headers: { ...headers, ...(viewer ? { cookie: `view-as=${viewer}` } : {}) },
-        });
-        expect(got.status, `${viewer} ${at}`).toBe(404);
-        expect(got.body).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
-        expect(got.body).not.toContain('aria-haspopup="menu"');
-        for (const person of people) expect(got.body).not.toContain(person.name[locale as "en" | "ar"]!);
-      }
-    }
-    const home = await send(`${url}/${locale}`, { headers });
-    expect(home.status).toBe(200);
-    for (const person of ["sara", "omar", "nobody"]) {
-      const got = await callViewAs(url, [person, locale], { host });
-      expect(setCookies(got).filter((c) => c.startsWith("view-as=")), person).toEqual([]);
-      expect(got.headers["x-action-redirect"]).toBeUndefined();
-      expect(got.status).toBe(404);
+async function expectOff(url: string, locale: string, host?: string) {
+  const headers: Record<string, string> = host ? { host } : {};
+  for (const viewer of [undefined, "omar", "sara", "noura"]) {
+    for (const at of dashboards) {
+      const got = await send(`${url}/${locale}/dashboard${at}`, {
+        headers: { ...headers, ...(viewer ? { cookie: `view-as=${viewer}` } : {}) },
+      });
+      expect(got.status, `${viewer} ${at}`).toBe(404);
+      expect(got.body).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
+      expect(got.body).not.toContain('aria-haspopup="menu"');
+      for (const person of people) expect(got.body).not.toContain(person.name[locale as "en" | "ar"]!);
     }
   }
+  const home = await send(`${url}/${locale}`, { headers });
+  expect(home.status).toBe(200);
+  for (const person of ["sara", "omar", "nobody"]) {
+    const got = await callViewAs(url, [person, locale], { host });
+    expect(setCookies(got).filter((c) => c.startsWith("view-as=")), person).toEqual([]);
+    expect(got.headers["x-action-redirect"]).toBeUndefined();
+    expect(got.status).toBe(404);
+  }
+}
 
+test.describe("when view as is off", () => {
   for (const [name, env] of [
     ["VIEW_AS is not set", { VIEW_AS: undefined }],
     ["VIEW_AS is not exactly on", { VIEW_AS: "true" }],
@@ -432,6 +435,187 @@ test.describe("when view as is off", () => {
       } finally {
         await app.stop();
       }
+    });
+  }
+});
+
+test.describe("the one test site named in VIEW_AS_HOST", () => {
+  const site = "test-site.example.com";
+  const lookalikes = [
+    `www.${site}`,
+    `${site}.evil.example`,
+    `evil-${site}`,
+    `${site}evil`,
+    "test-site.example",
+    "example.com",
+    "evil.example",
+  ];
+
+  /** An app of its own, with the connections to its database counted. */
+  async function withSite(
+    env: Record<string, string | undefined>,
+    run: (url: string, connections: () => number) => Promise<void>,
+    relayHost?: string,
+  ) {
+    const database = await createSampleDatabase();
+    const relay = await startRelay(database.url, relayHost);
+    const app = await startApp(relay.url, env);
+    try {
+      await run(app.url, relay.connections);
+    } finally {
+      await app.stop();
+      await relay.stop();
+      await database.drop();
+    }
+  }
+
+  /** The status for a request with an empty Host, which Node's own client would fill in. */
+  const withEmptyHost = (url: string, path: string) =>
+    new Promise<number>((resolve, reject) => {
+      let answer = "";
+      const { port, hostname } = new URL(url);
+      const socket = connect(Number(port), hostname, () =>
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: \r\nConnection: close\r\n\r\n`),
+      );
+      socket.on("data", (chunk) => (answer += chunk));
+      socket.on("end", () => resolve(Number(answer.split(" ")[1])));
+      socket.on("error", reject);
+    });
+
+  async function expectOn(url: string, locale: "en" | "ar", host: string) {
+    const got = await send(`${url}/${locale}/dashboard`, { headers: { host, cookie: "view-as=sara" } });
+    expect(got.status, host).toBe(200);
+    expect(got.body, host).toContain('aria-haspopup="menu"');
+    expect(visible(got.body), host).toContain(messages[locale].trainees.mine);
+  }
+
+  for (const locale of locales) {
+    test(`works on that host, in any case and with a port, and on no other ${locale}`, async () => {
+      // Typed carelessly: the case and the spaces around it do not matter.
+      await withSite({ VIEW_AS_HOST: "  Test-Site.Example.COM " }, async (url, connections) => {
+        for (const host of lookalikes) await expectOff(url, locale, host);
+        expect(connections()).toBe(0);
+        for (const host of [site, site.toUpperCase(), `${site}:443`, `Test-Site.example.com:8080`]) {
+          await expectOn(url, locale, host);
+        }
+        // This computer still counts too.
+        await expectOn(url, locale, new URL(url).host);
+      });
+    });
+
+    for (const [name, value] of [["empty", ""], ["blank", "   "], ["unset", undefined]] as const) {
+      test(`${name}: only this computer counts ${locale}`, async () => {
+        await withSite({ VIEW_AS_HOST: value }, async (url, connections) => {
+          await expectOff(url, locale, site);
+          // An empty name must not match an empty setting.
+          expect(await withEmptyHost(url, `/${locale}/dashboard`)).toBe(404);
+          expect(connections()).toBe(0);
+          await expectOn(url, locale, new URL(url).host);
+        });
+      });
+    }
+
+    test(`does not switch view as on by itself ${locale}`, async () => {
+      await withSite({ VIEW_AS_HOST: site, VIEW_AS: undefined }, async (url, connections) => {
+        await expectOff(url, locale, site);
+        await expectOff(url, locale);
+        expect(connections()).toBe(0);
+      });
+    });
+
+    test(`does not allow a database on another computer ${locale}`, async () => {
+      await withSite(
+        { VIEW_AS_HOST: site },
+        async (url, connections) => {
+          await expectOff(url, locale, site);
+          expect(connections()).toBe(0);
+        },
+        "127.0.0.2",
+      );
+    });
+
+    test(`switching works behind an https proxy, with a Secure cookie ${locale}`, async () => {
+      await withSite({ VIEW_AS_HOST: site }, async (url) => {
+        for (const forwardedHost of [undefined, site]) {
+          const got = await callViewAs(url, ["sara", locale], { host: site, origin: `https://${site}`, forwardedHost });
+          expect(got.headers["x-action-redirect"], String(forwardedHost)).toBe(`/${locale}/dashboard;push`);
+          const cookie = setCookies(got).find((c) => c.startsWith("view-as="))!;
+          expect(cookie).toMatch(/^view-as=sara;/);
+          expect(cookie).toMatch(/;\s*Secure/i);
+          expect(cookie).toContain("HttpOnly");
+          expect(cookie).toMatch(/SameSite=lax/i);
+          await expectOn(url, locale, site);
+        }
+      });
+    });
+
+    test(`every host a proxy forwards for must be allowed too ${locale}`, async () => {
+      await withSite({ VIEW_AS_HOST: site }, async (url, connections) => {
+        const own = new URL(url).host;
+        const local = "127.0.0.1";
+        const forwarded = (host: string, names: string) =>
+          send(`${url}/${locale}/dashboard`, {
+            headers: { host, "x-forwarded-host": names, cookie: "view-as=sara" },
+          });
+        const off = [
+          [local, "evil.example"],
+          [local, `www.${site}`],
+          [local, `${site}, evil.example`],
+          [local, `evil.example, ${site}`],
+          [local, `${site},localhost, evil.example`],
+          [site, "evil.example"],
+          [site, `${site}.evil.example`],
+          // An allowed forwarded name does not make up for a Host that is not allowed.
+          ["evil.example", site],
+          ["evil.example", local],
+        ];
+        for (const [host, names] of off) {
+          const got = await forwarded(host, names);
+          expect(got.status, `${host} <- ${names}`).toBe(404);
+          expect(got.body, `${host} <- ${names}`).not.toContain('aria-haspopup="menu"');
+          // The switch is refused too, even when the page's origin is that forwarded name.
+          const call = await callViewAs(url, ["sara", locale], {
+            host,
+            origin: `https://${names.split(",")[0]}`,
+            forwardedHost: names,
+          });
+          expect(call.status, `${host} <- ${names}`).toBeGreaterThanOrEqual(400);
+          expect(setCookies(call).filter((c) => c.startsWith("view-as=")), names).toEqual([]);
+        }
+        expect(connections()).toBe(0);
+
+        const on = [
+          [local, site],
+          [own, `${site}:443`],
+          [local, site.toUpperCase()],
+          [local, `${site}, ${site}`],
+          [local, `${site},localhost:3000, 127.0.0.1`],
+          [site, site],
+          [site, `localhost, ${site}`],
+        ];
+        for (const [host, names] of on) {
+          const got = await forwarded(host, names);
+          expect(got.status, `${host} <- ${names}`).toBe(200);
+          expect(visible(got.body), names).toContain(messages[locale].trainees.mine);
+        }
+        const call = await callViewAs(url, ["sara", locale], { host: local, origin: `https://${site}`, forwardedHost: site });
+        expect(call.headers["x-action-redirect"]).toBe(`/${locale}/dashboard;push`);
+        expect(setCookies(call).find((c) => c.startsWith("view-as="))).toMatch(/^view-as=sara;.*Secure/i);
+      });
+    });
+
+    test(`refuses to switch for a page on another site ${locale}`, async () => {
+      await withSite({ VIEW_AS_HOST: site }, async (url, connections) => {
+        for (const origin of ["https://evil.example", `https://${site}.evil.example`, `https://www.${site}`, "null"]) {
+          for (const forwardedHost of [undefined, site]) {
+            const got = await callViewAs(url, ["sara", locale], { host: site, origin, forwardedHost });
+            expect(got.status, origin).toBeGreaterThanOrEqual(400);
+            expect(setCookies(got).filter((c) => c.startsWith("view-as=")), origin).toEqual([]);
+            expect(got.headers["x-action-redirect"], origin).toBeUndefined();
+          }
+        }
+        expect(connections()).toBe(0);
+      });
     });
   }
 });

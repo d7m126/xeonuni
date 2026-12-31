@@ -2,7 +2,7 @@
 
 A web app that helps a company plan, follow and improve each trainee's learning. English and Arabic.
 
-> Login is not built yet. Until it is, run the app only on your own computer, with invented data. The commands below accept connections from this computer only.
+> Login is not built yet. Until it is, run the app only on your own computer, with invented data. The one exception is a test site with invented data only (see `VIEW_AS_HOST` below), whose database is on the same server as the app. The commands below accept connections from this computer only.
 
 ## Run it
 
@@ -22,6 +22,8 @@ npm run dev
 Then open http://127.0.0.1:3000.
 
 The dashboard needs `VIEW_AS=on` in `.env` (as in `.env.example`) and a database on this computer; its "View as" menu switches between the sample people until login is built.
+
+For an online test site with invented data only, `VIEW_AS_HOST` names the one host where the menu also works; anyone with that link can read as anyone. Its database must be on the same server as the app, and its proxy must pass the original Host on. After setting it up, check that another name for the site gives "Page not found".
 
 With your own PostgreSQL, create an empty database first and put its address in `.env`.
 
